@@ -1136,19 +1136,52 @@
       flex-shrink: 0;
       transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
     }
+    .home-filter-bar .filter-tag-pill,
+    .gallery-tag-link {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
     .home-filter-bar .filter-tag-pill.active {
       border-color: var(--accent-border);
       background: var(--accent-soft);
       color: var(--accent-text);
       font-weight: 750;
     }
+    .home-filter-bar .filter-tag-pill.excluded {
+      border-color: var(--danger-soft);
+      background: var(--danger-soft);
+      color: var(--danger);
+      text-decoration: line-through;
+      opacity: 0.88;
+    }
+    .home-filter-bar .filter-tag-pill.is-pressing,
+    .gallery-tag-link.is-pressing {
+      transform: scale(0.94);
+      opacity: 0.72;
+    }
+    .home-tags-reset {
+      height: 25px;
+      padding: 0 8px;
+      border: 1px solid var(--danger-soft);
+      border-radius: 999px;
+      background: var(--danger-soft);
+      color: var(--danger);
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: opacity .14s ease, filter .14s ease;
+    }
+    .home-tags-row.is-expanded .home-tags-reset { margin-top: 1px; }
     @media (hover: hover) {
       .home-tags-toggle:hover {
         background: var(--bg-subtle);
         color: var(--text-main);
         border-color: var(--border-strong);
       }
-      .home-filter-bar .filter-tag-pill:hover:not(.active) {
+      .home-tags-reset:hover { filter: brightness(0.95); }
+      .home-filter-bar .filter-tag-pill:hover:not(.active):not(.excluded) {
         border-color: var(--border-strong);
         background: var(--bg-hover);
         color: var(--text-main);
@@ -1275,6 +1308,59 @@
       font-size: 10px;
     }
     .gallery-grid.is-vertical .gallery-foot-sub { display: none; }
+
+    /* Stealth Mode (일코모드): zero images, zero blur filters */
+    .gallery-grid.is-stealth { gap: 12px; }
+    .gallery-grid.is-stealth .gallery-card {
+      gap: 8px;
+      padding: 13px 14px;
+      border: 1px solid var(--home-line);
+      border-radius: 14px;
+      background: var(--home-panel);
+      box-shadow: 0 2px 8px rgba(20, 32, 58, .03);
+      transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+    }
+    .gallery-grid.is-stealth .gallery-card:hover {
+      border-color: var(--accent-border);
+      box-shadow: 0 6px 16px rgba(20, 32, 58, .08);
+    }
+    .gallery-grid.is-stealth .gallery-thumb {
+      position: static;
+      width: 100%;
+      height: auto;
+      aspect-ratio: auto;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      overflow: visible;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 4px;
+    }
+    .gallery-grid.is-stealth .gallery-card:hover .gallery-thumb { border: 0; box-shadow: none; }
+    .gallery-grid.is-stealth .g-badge-tl,
+    .gallery-grid.is-stealth .g-badge-tr,
+    .gallery-grid.is-stealth .g-badge-br { position: static; display: contents; }
+    .gallery-grid.is-stealth .g-badge {
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      box-shadow: none;
+      border: 1px solid var(--border);
+    }
+    .gallery-grid.is-stealth .g-badge-pin {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: var(--accent-border);
+    }
+    .gallery-grid.is-stealth .g-badge-enc {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: transparent;
+    }
+    .gallery-grid.is-stealth .gallery-meta { padding: 0; }
 
     .gallery-empty-state {
       grid-column: 1 / -1;
@@ -1403,6 +1489,9 @@
       .gallery-grid.is-vertical .gallery-meta { padding: 30px 9px 9px; }
       .gallery-grid.is-vertical .gallery-title { font-size: 15px; }
       .gallery-grid.is-vertical .gallery-summary { font-size: 10.5px; }
+      .gallery-grid.is-stealth { gap: 9px; }
+      .gallery-grid.is-stealth .gallery-card { padding: 10px 11px; border-radius: 12px; gap: 6px; }
+      .home-tags-reset { height: 24px; padding: 0 7px; font-size: 9.5px; }
       .gallery-empty-state { min-height: 220px; padding: 30px 14px; }
     }
     @media (max-width: 380px) {
@@ -1883,7 +1972,9 @@
     activeFolderId: null, activeItemId: null,
     searchQuery: '', searchScope: 'current',
     homeQuery: '', homeFilter: 'all', homeTag: '', homeSort: 'updated', homeTagsExpanded: false,
+    hiddenTags: new Set(readJsonLS('ps_hidden_tags', [])),
     galleryView: localStorage.getItem('ps_gallery_view') === 'vertical' ? 'vertical' : 'default',
+    stealthMode: localStorage.getItem('ps_stealth_mode') === '1',
     sidebarCollapsed: isMobile(), showPreview: true, showTokenPopover: false, isSyncing: false,
     showEditorFind: false, showEditorReplace: false, editorFindQuery: '', editorReplaceText: '',
     showLineNumbers: localStorage.getItem('ps_line_numbers') !== '0',
@@ -2016,6 +2107,7 @@
   }
 
   const saveDeletedQueue = () => localStorage.setItem('ps_deleted_queue', JSON.stringify(state.deletedQueue));
+  const persistHiddenTags = () => localStorage.setItem('ps_hidden_tags', JSON.stringify([...state.hiddenTags]));
 
   async function flushDeletedToGitHub() {
     if (!state.deletedQueue.length) return 0;
@@ -2331,10 +2423,12 @@
       ${work?.encrypted ? `<span style="color:var(--nsfw-red);display:inline-flex;" title="암호화 저장 ON">${ICONS.lock}</span>` : ''}
       <span class="hide-xs" style="opacity:0.6;display:inline-flex;">${ICONS.chevDown}</span>`;
 
-    if (work) {
+    if (work && !state.stealthMode) {
       const src = await getWorkThumbSrc(work);
       const thumb = $('topWorkThumb');
-      if (src && thumb) thumb.innerHTML = `<img src="${escHtml(src)}" style="object-position:${getProfilePos(work)};" alt="" />`;
+      if (src && thumb && !state.stealthMode && getActiveWork()?.id === work.id) {
+        thumb.innerHTML = `<img src="${escHtml(src)}" style="object-position:${getProfilePos(work)};" alt="" />`;
+      }
     }
 
     $('btnBranchMenu').innerHTML = `<span style="opacity:0.75;display:inline-flex;">${ICONS.branch}</span><span class="topbar-branch-name">${escHtml(branch?.name || '기본 (공통)')}</span><span class="hide-xs" style="opacity:0.6;display:inline-flex;">${ICONS.chevDown}</span>`;
@@ -2461,6 +2555,7 @@
         if (state.homeFilter === 'wip' && !w.dirty) return false;
         if (state.homeFilter === 'synced' && w.dirty) return false;
         if (state.homeFilter === 'encrypted' && !w.encrypted) return false;
+        if (state.hiddenTags.size && (w.tags || []).some(t => state.hiddenTags.has(t))) return false;
         if (state.homeTag && !(w.tags || []).includes(state.homeTag)) return false;
         if (q && !`${w.title || ''}\n${w.summary || ''}\n${(w.tags || []).join(' ')}`.toLowerCase().includes(q)) return false;
         return true;
@@ -2548,9 +2643,13 @@
             </div>
             ${topTags.length ? `
               <div class="home-tags-row ${state.homeTagsExpanded ? 'is-expanded' : ''}" id="homeTagsRow">
-                <span class="home-tags-label">태그</span>
+                <span class="home-tags-label" title="태그를 꾹 누르면 해당 태그 작품을 숨깁니다">태그</span>
+                <button type="button" class="home-tags-reset hidden" id="btnClearHiddenTags" title="숨긴 태그 모두 해제"></button>
                 <div class="filter-pills" id="homeTagPills">
-                  ${topTags.map(t => `<button type="button" class="filter-tag-pill ${state.homeTag === t ? 'active' : ''}" data-htag="${escHtml(t)}">#${escHtml(t)}</button>`).join('')}
+                  ${topTags.map(t => {
+                    const isExcl = state.hiddenTags.has(t);
+                    return `<button type="button" class="filter-tag-pill ${state.homeTag === t ? 'active' : ''} ${isExcl ? 'excluded' : ''}" data-htag="${escHtml(t)}" title="${isExcl ? '숨김 중 · 클릭하거나 꾹 눌러 해제' : '클릭: 필터 · 꾹 누르기: 태그 숨김'}">#${escHtml(t)}</button>`;
+                  }).join('')}
                 </div>
                 ${topTags.length > 4 ? `<button type="button" class="home-tags-toggle" id="btnToggleHomeTags" aria-expanded="${state.homeTagsExpanded ? 'true' : 'false'}"><span>${state.homeTagsExpanded ? '접기' : '펼치기'}</span>${ICONS.chevDown}</button>` : ''}
               </div>` : ''}
@@ -2560,21 +2659,38 @@
         </div>
       </div>`;
 
+    let gridRenderSeq = 0, suppressTagClickUntil = 0;
+
     const renderGrid = () => {
+      const seq = ++gridRenderSeq;
       $('btnClearHomeSearch').classList.toggle('hidden', !state.homeQuery);
       main.querySelectorAll('[data-hfilter]').forEach(b => b.classList.toggle('active', b.dataset.hfilter === state.homeFilter));
-      main.querySelectorAll('[data-htag]').forEach(b => b.classList.toggle('active', b.dataset.htag === state.homeTag));
+      main.querySelectorAll('[data-htag]').forEach(b => {
+        const tag = b.dataset.htag;
+        const isExcl = state.hiddenTags.has(tag);
+        b.classList.toggle('active', tag === state.homeTag);
+        b.classList.toggle('excluded', isExcl);
+        b.title = isExcl ? '숨김 중 · 클릭하거나 꾹 눌러 해제' : '클릭: 필터 · 꾹 누르기: 태그 숨김';
+      });
+      const resetHiddenBtn = $('btnClearHiddenTags');
+      if (resetHiddenBtn) {
+        const hiddenCnt = topTags.reduce((acc, t) => acc + (state.hiddenTags.has(t) ? 1 : 0), 0);
+        resetHiddenBtn.classList.toggle('hidden', hiddenCnt === 0);
+        if (hiddenCnt > 0) resetHiddenBtn.textContent = `숨김 ${hiddenCnt} ×`;
+      }
 
       const items = getFilteredHomeWorks(statsMap);
-      const isVertical = state.galleryView === 'vertical';
+      const isStealth = state.stealthMode;
+      const isVertical = !isStealth && state.galleryView === 'vertical';
       const grid = $('galleryGrid');
+      grid.classList.toggle('is-stealth', isStealth);
       grid.classList.toggle('is-vertical', isVertical);
       grid.innerHTML = items.length ? items.map(({ work: w, stats }) => {
         const tags = w.tags || [], shownTags = tags.slice(0, 3), extraTags = tags.length - shownTags.length;
         return `
           <article class="gallery-card" data-open-work="${w.id}">
             <div class="gallery-thumb" data-thumb-slot="${w.id}">
-              <div class="gallery-thumb-empty"></div>
+              ${isStealth ? '' : '<div class="gallery-thumb-empty"></div>'}
               ${w.pinned ? `<div class="g-badge-tl"><span class="g-badge g-badge-pin" title="고정됨">${ICONS.pin}<span>고정됨</span></span></div>` : ''}
               <div class="g-badge-tr">
                 ${w.encrypted ? `<span class="g-badge g-badge-enc" title="암호화">${ICONS.lock}<span>암호화</span></span>` : ''}
@@ -2590,7 +2706,7 @@
                 <button type="button" class="tree-mini-btn" data-gmenu="${w.id}" title="작품 메뉴">${ICONS.moreV}</button>
               </div>
               <div class="gallery-summary">${escHtml(w.summary || '.')}</div>
-              <div class="gallery-tags">${shownTags.map(t => `<span class="gallery-tag-link ${state.homeTag === t ? 'active' : ''}" data-pick-tag="${escHtml(t)}">#${escHtml(t)}</span>`).join('')}${extraTags > 0 ? `<span>+${extraTags}</span>` : ''}</div>
+              <div class="gallery-tags">${shownTags.map(t => `<span class="gallery-tag-link ${state.homeTag === t ? 'active' : ''}" data-pick-tag="${escHtml(t)}" title="클릭: 필터 · 꾹 누르기: 태그 숨김">#${escHtml(t)}</span>`).join('')}${extraTags > 0 ? `<span>+${extraTags}</span>` : ''}</div>
               <div class="gallery-foot-sub">
                 <span>${fmtShort(stats.tokens)} 토큰</span><span>·</span>
                 <span title="생성일">${new Date(getWorkCreatedAt(w) || Date.now()).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}</span>
@@ -2607,6 +2723,11 @@
             : '<button class="btn btn-primary btn-sm" id="btnEmptyCreateWork">새 작품 만들기</button>'}
         </div>`;
 
+      if (isStealth || !items.length) return;
+
+      const slotMap = new Map();
+      grid.querySelectorAll('[data-thumb-slot]').forEach(el => slotMap.set(el.dataset.thumbSlot, el));
+
       const applySquareFit = (slot, img, pos) => {
         if (!slot.isConnected || slot.classList.contains('is-square-fit')) return;
         slot.classList.add('is-square-fit');
@@ -2618,7 +2739,8 @@
 
       items.forEach(async ({ work: w }) => {
         const src = await getWorkThumbSrc(w);
-        const slot = src && grid.querySelector(`[data-thumb-slot="${w.id}"]`);
+        if (!src || seq !== gridRenderSeq || state.stealthMode) return;
+        const slot = slotMap.get(w.id);
         const empty = slot?.querySelector('.gallery-thumb-empty');
         if (!empty) return;
         const pos = getProfilePos(w);
@@ -2644,6 +2766,56 @@
       });
     };
 
+    const toggleHiddenTag = (tag) => {
+      if (!tag) return;
+      if (state.hiddenTags.has(tag)) {
+        state.hiddenTags.delete(tag);
+        toast(`#${tag} 태그 숨김을 해제했습니다.`);
+      } else {
+        state.hiddenTags.add(tag);
+        if (state.homeTag === tag) state.homeTag = '';
+        toast(`#${tag} 태그가 포함된 작품을 숨겼습니다.`);
+      }
+      persistHiddenTags();
+      renderGrid();
+    };
+
+    const bindTagLongPress = (container, attr) => {
+      if (!container) return;
+      let timer = null, pressingEl = null, sx = 0, sy = 0;
+      const cancel = () => {
+        if (timer) { clearTimeout(timer); timer = null; }
+        if (pressingEl) { pressingEl.classList.remove('is-pressing'); pressingEl = null; }
+      };
+      container.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const el = e.target.closest(`[${attr}]`);
+        if (!el) return;
+        cancel();
+        pressingEl = el;
+        sx = e.clientX; sy = e.clientY;
+        el.classList.add('is-pressing');
+        timer = setTimeout(() => {
+          timer = null;
+          suppressTagClickUntil = Date.now() + 420;
+          const tag = el.getAttribute(attr);
+          el.classList.remove('is-pressing');
+          pressingEl = null;
+          navigator.vibrate?.(12);
+          toggleHiddenTag(tag);
+        }, 450);
+      });
+      container.addEventListener('pointermove', (e) => {
+        if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel();
+      });
+      container.addEventListener('pointerup', cancel);
+      container.addEventListener('pointercancel', cancel);
+      container.addEventListener('pointerleave', cancel);
+      container.addEventListener('contextmenu', (e) => {
+        if (e.target.closest(`[${attr}]`)) e.preventDefault();
+      });
+    };
+
     $('btnHomeNewWork').onclick = createAndOpenNewWork;
     $('homeSortSelect').onchange = (e) => { state.homeSort = e.target.value; renderGrid(); };
     if ($('btnHomeSyncDel')) {
@@ -2664,14 +2836,26 @@
       const btn = e.target.closest('[data-hfilter]');
       if (btn) { state.homeFilter = btn.dataset.hfilter; renderGrid(); }
     };
+    if ($('btnClearHiddenTags')) {
+      $('btnClearHiddenTags').onclick = () => {
+        if (!state.hiddenTags.size) return;
+        state.hiddenTags.clear();
+        persistHiddenTags();
+        renderGrid();
+        toast('숨긴 태그를 모두 해제했습니다.');
+      };
+    }
     if ($('homeTagPills')) {
+      bindTagLongPress($('homeTagPills'), 'data-htag');
       $('homeTagPills').onclick = (e) => {
+        if (Date.now() < suppressTagClickUntil) return;
         const btn = e.target.closest('[data-htag]');
-        if (btn) {
-          state.homeTag = state.homeTag === btn.dataset.htag ? '' : btn.dataset.htag;
-          btn.blur();
-          renderGrid();
-        }
+        if (!btn) return;
+        const tag = btn.dataset.htag;
+        btn.blur();
+        if (state.hiddenTags.has(tag)) return toggleHiddenTag(tag);
+        state.homeTag = state.homeTag === tag ? '' : tag;
+        renderGrid();
       };
     }
     if ($('btnToggleHomeTags')) {
@@ -2687,11 +2871,14 @@
         }
       };
     }
+    bindTagLongPress($('galleryGrid'), 'data-pick-tag');
     $('galleryGrid').onclick = (e) => {
+      if (Date.now() < suppressTagClickUntil) { e.stopPropagation(); return; }
       if (e.target.closest('#btnEmptyCreateWork')) return createAndOpenNewWork();
       if (e.target.closest('#btnResetHomeFilter')) {
         state.homeQuery = $('homeSearchInput').value = '';
         state.homeFilter = 'all'; state.homeTag = '';
+        if (state.hiddenTags.size) { state.hiddenTags.clear(); persistHiddenTags(); }
         return renderGrid();
       }
       const menuBtn = e.target.closest('[data-gmenu]');
@@ -2699,7 +2886,9 @@
       const tagLink = e.target.closest('[data-pick-tag]');
       if (tagLink) {
         e.stopPropagation();
-        state.homeTag = state.homeTag === tagLink.dataset.pickTag ? '' : tagLink.dataset.pickTag;
+        const tag = tagLink.dataset.pickTag;
+        if (state.hiddenTags.has(tag)) return toggleHiddenTag(tag);
+        state.homeTag = state.homeTag === tag ? '' : tag;
         return renderGrid();
       }
       const card = e.target.closest('[data-open-work]');
@@ -2764,7 +2953,7 @@
         </div>
         <div class="char-info-section">
           <div class="char-profile-row">
-            <div class="profile-box" id="profilePreviewBox">${ICONS.image}<span style="font-size:12px;margin-top:6px;">1:1 프로필 이미지</span></div>
+            <div class="profile-box" id="profilePreviewBox">${state.stealthMode ? `${ICONS.lock}<span style="font-size:12px;margin-top:6px;">일코모드 · 이미지 숨김</span>` : `${ICONS.image}<span style="font-size:12px;margin-top:6px;">1:1 프로필 이미지</span>`}</div>
             <div class="profile-controls">
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <input type="file" id="profileFileInput" accept="image/*" style="display:none;" />
@@ -2822,9 +3011,9 @@
       scheduleWorkSave(work);
     };
 
-    getWorkThumbSrc(work).then(src => {
+    if (!state.stealthMode) getWorkThumbSrc(work).then(src => {
       const box = $('profilePreviewBox');
-      if (!src || !box) return;
+      if (!src || !box || state.stealthMode) return;
       box.innerHTML = `<img id="profilePreviewImg" src="${escHtml(src)}" style="object-position:${getProfilePos(work)};" alt="profile" draggable="false" />`;
       const img = $('profilePreviewImg');
       let lastTap = { t: 0, x: 0, y: 0 };
@@ -3965,6 +4154,10 @@
           <button type="button" class="seg-btn ${state.galleryView === 'vertical' ? 'active' : ''}" data-gview="vertical">세로형</button>
         </div>
       </div>
+      <button class="dd-item" id="tmStealth">
+        <span>일코모드 (썸네일 숨김)</span>
+        <span class="dd-pill ${state.stealthMode ? 'on' : ''}">${state.stealthMode ? 'ON' : 'OFF'}</span>
+      </button>
       <button class="dd-item" id="tmAccent">
         <span>액센트 컬러 변경</span>
         <span class="accent-dot-preview"></span>
@@ -4004,6 +4197,15 @@
         openTopMenu(anchor);
       };
     });
+    menu.querySelector('#tmStealth').onclick = (e) => {
+      e.stopPropagation();
+      state.stealthMode = !state.stealthMode;
+      localStorage.setItem('ps_stealth_mode', state.stealthMode ? '1' : '0');
+      renderTopbar();
+      if (isHome() || state.viewMode === 'charInfo') renderMain();
+      toast(state.stealthMode ? '일코모드 ON · 썸네일을 모두 숨겼습니다.' : '일코모드 OFF · 썸네일을 다시 표시합니다.');
+      openTopMenu(anchor);
+    };
     menu.querySelector('#tmAccent').onclick = (e) => { e.stopPropagation(); openAccentMenu(anchor); };
     menu.querySelector('#tmTheme').onclick = (e) => {
       e.stopPropagation();
