@@ -1675,6 +1675,20 @@
   min-width: 0;
   width: 100%;
 }
+/* 카드 안 태그 크기 조정 */
+.gallery-tags {
+  height: 24px;      /* 태그 줄 높이 (기존 22px) */
+  font-size: 11px;  /* +5 숫자 크기 (기존 10px) */
+}
+.gallery-tag-link {
+  font-size: 11px;  /* 태그 글자 크기 (기존 10px) */
+}
+/* 상단 필터 바 태그 칩 크기 축소 */
+:is(.home-filter-bar, .char-tags-row) .filter-tag-pill,
+.home-tags-reset,
+.home-tags-toggle {
+  font-size: 12px;   /* 글자 크기 (기존 10.5px) */
+}
   </style>
 </head>
 <body>
