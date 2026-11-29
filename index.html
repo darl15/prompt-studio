@@ -2194,7 +2194,7 @@
     return { id: BUILTIN_TPL_ID, name: '앱 기본 폴더 (초기값)', folders: createDefaultFolders(false), isBuiltin: true };
   }
 
-  function createWorkObject({ title = '', summary = '', tags = [], withSample = false } = {}) {
+  function createWorkObject({ title = '', summary = '', tags = ['테스트'], withSample = false } = {}) {
     const branchId = uid('br');
     const defTpl = withSample ? null : getDefaultTemplate();
     const folders = withSample ? createDefaultFolders(true) : (defTpl ? cloneFoldersFresh(defTpl.folders) : createDefaultFolders(false));
