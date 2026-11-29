@@ -149,6 +149,8 @@
     .pill-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--text-faint); display: inline-block; flex-shrink: 0; }
     .pill-dot.connected { background: var(--emerald); }
     .pill-dot.dirty { background: var(--amber); }
+    .pill-dot.syncing { background: var(--accent); animation: pulseDot 1s ease-in-out infinite; }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.85); } }
 
     .work-thumb-mini {
       width: 20px; height: 20px; border-radius: 5px; overflow: hidden;
@@ -1034,7 +1036,8 @@
     .home-tags-row.is-expanded .home-tags-label {
       padding-top: 6px;
     }
-    .home-tags-row .filter-pills#homeTagPills {
+    .char-tags-row { margin-top: 10px; }
+    .home-tags-row .filter-pills:is(#homeTagPills, #charTagPills) {
       flex: 1 1 auto;
       min-width: 0;
       flex-wrap: nowrap;
@@ -1045,8 +1048,8 @@
       -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
       mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
     }
-    .home-tags-row .filter-pills#homeTagPills::-webkit-scrollbar { display: none; }
-    .home-tags-row.is-expanded .filter-pills#homeTagPills {
+    .home-tags-row .filter-pills:is(#homeTagPills, #charTagPills)::-webkit-scrollbar { display: none; }
+    .home-tags-row.is-expanded .filter-pills:is(#homeTagPills, #charTagPills) {
       flex-wrap: wrap;
       overflow-x: visible;
       padding-right: 0;
@@ -1073,7 +1076,7 @@
     .home-tags-row.is-expanded .home-tags-toggle svg {
       transform: rotate(180deg);
     }
-    .home-filter-bar .filter-tag-pill {
+    :is(.home-filter-bar, .char-tags-row) .filter-tag-pill {
       height: 27px;
       padding: 0 10px;
       border: 1px solid var(--border);
@@ -1086,13 +1089,13 @@
       flex-shrink: 0;
       transition: background .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
     }
-    .home-filter-bar .filter-tag-pill,
+    :is(.home-filter-bar, .char-tags-row) .filter-tag-pill,
     .gallery-tag-link {
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
     }
-    .home-filter-bar .filter-tag-pill.active {
+    :is(.home-filter-bar, .char-tags-row) .filter-tag-pill.active {
       border-color: var(--accent-border);
       background: var(--accent-soft);
       color: var(--accent-text);
@@ -1131,7 +1134,7 @@
         border-color: var(--border-strong);
       }
       .home-tags-reset:hover { filter: brightness(0.95); }
-      .home-filter-bar .filter-tag-pill:hover:not(.active):not(.excluded) {
+      :is(.home-filter-bar, .char-tags-row) .filter-tag-pill:hover:not(.active):not(.excluded) {
         border-color: var(--border-strong);
         background: var(--bg-hover);
         color: var(--text-main);
@@ -1478,7 +1481,7 @@
       .home-filter-bar .filter-pill .filter-pill-count { font-size: 10.5px; }
       .home-tags-row { gap: 7px; }
       .home-tags-row .filter-pills { flex: 1; }
-      .home-filter-bar .filter-tag-pill { height: 25px; padding: 0 8px; }
+      :is(.home-filter-bar, .char-tags-row) .filter-tag-pill { height: 25px; padding: 0 8px; }
       .home-tags-toggle { height: 25px; padding: 0 8px; font-size: 10px; }
       .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 19px 11px; }
       .gallery-thumb { border-radius: 13px; }
@@ -1732,6 +1735,15 @@
   const toggleModal = (id, open = false) => $(id).classList.toggle('open', open);
   const readJsonLS = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } };
   const shiftArray = (arr, idx, delta) => { const [m] = arr.splice(idx, 1); arr.splice(idx + delta, 0, m); };
+  function bindHorizontalWheel(el, isExpanded) {
+    if (!el) return;
+    el.addEventListener('wheel', (e) => {
+      if (!isExpanded() && el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+  }
 
   function estimateTokens(text = '') {
     if (!text) return 0;
@@ -1992,7 +2004,7 @@
     viewMode: 'home', // 'home' | 'charInfo' | 'editor' | 'loreCards' | 'textCards'
     activeFolderId: null, activeItemId: null,
     searchQuery: '', searchScope: 'current',
-    homeQuery: '', homeFilter: 'all', homeTag: '', homeSort: 'updated', homeTagsExpanded: false,
+    homeQuery: '', homeFilter: 'all', homeTag: '', homeSort: 'updated', homeTagsExpanded: false, charTagsExpanded: false,
     hiddenTags: new Set(readJsonLS('ps_hidden_tags', [])),
     galleryView: localStorage.getItem('ps_gallery_view') === 'vertical' ? 'vertical' : 'default',
     stealthMode: localStorage.getItem('ps_stealth_mode') === '1',
@@ -2111,6 +2123,7 @@
 
   async function duplicateWork(source) {
     const copy = clone(source), now = Date.now();
+    delete copy.remoteSha;
     Object.assign(copy, { id: uid('work'), title: `${source.title || '제목 없음'} (사본)`, pinned: false, dirty: true, createdAt: now, updatedAt: now });
     if (source.profile?.assetPath) {
       const dataUrl = await getAssetDataUrl(source.profile.assetPath);
@@ -2164,7 +2177,7 @@
       saveDeletedQueue();
     }
     await idb('works', 'delete', w.id);
-    if (w.profile?.assetPath) { revokeAssetBlobUrl(w.profile.assetPath); state.assetCache.delete(w.profile.assetPath); await idb('assets', 'delete', w.profile.assetPath); }
+    if (w.profile?.assetPath) await clearCachedAsset(w.profile.assetPath);
     state.works = state.works.filter(x => x.id !== w.id);
     if (state.activeWorkId === w.id) state.activeWorkId = state.works[0]?.id || null;
     if (!state.works.length || (!isHome() && !state.activeWorkId)) state.viewMode = 'home';
@@ -2344,13 +2357,20 @@
         if (file?.content) {
           const mime = assetPath.endsWith('.png') ? 'image/png' : assetPath.endsWith('.jpg') ? 'image/jpeg' : 'image/webp';
           const dataUrl = `data:${mime};base64,${file.content.replace(/\n/g, '')}`;
-          await idb('assets', 'put', { path: assetPath, dataUrl, dirty: false, updatedAt: Date.now() });
+          await idb('assets', 'put', { path: assetPath, dataUrl, dirty: false, remoteSha: file.sha || '', updatedAt: Date.now() });
           state.assetCache.set(assetPath, dataUrl);
           return dataUrl;
         }
       } catch {}
     }
     return '';
+  }
+
+  async function clearCachedAsset(assetPath) {
+    if (!assetPath) return;
+    revokeAssetBlobUrl(assetPath);
+    state.assetCache.delete(assetPath);
+    await idb('assets', 'delete', assetPath);
   }
 
   function revokeAssetBlobUrl(assetPath) {
@@ -2419,6 +2439,7 @@
   }
 
   const getSyncDotClass = () => {
+    if (state.isSyncing) return 'syncing';
     const anyDirty = state.deletedQueue.length > 0 || (isHome() ? state.works.some(w => w.dirty) : !!getActiveWork()?.dirty);
     return anyDirty ? 'dirty' : (isGhReady() ? 'connected' : '');
   };
@@ -2888,6 +2909,7 @@
     }
     if ($('homeTagPills')) {
       bindTagLongPress($('homeTagPills'), 'data-htag');
+      bindHorizontalWheel($('homeTagPills'), () => state.homeTagsExpanded);
       $('homeTagPills').onclick = (e) => {
         if (Date.now() < suppressTagClickUntil) return;
         const btn = e.target.closest('[data-htag]');
@@ -2979,6 +3001,10 @@
   /* ================= CHARACTER INFO VIEW (1:1 PROFILE + TEMPLATES) ================= */
   function renderCharInfoView(main, work) {
     const titleLen = (work.title || '').length, sumLen = (work.summary || '').length;
+    const tagFreq = new Map();
+    for (const w of state.works) for (const t of (w.tags || [])) tagFreq.set(t, (tagFreq.get(t) || 0) + 1);
+    const allTags = [...tagFreq.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t);
+    const curTagSet = new Set(work.tags || []);
     const { assetPath = '', externalUrl = '' } = work.profile || {};
     const branch = getActiveBranch(work);
     const defTpl = getDefaultTemplate();
@@ -3020,6 +3046,14 @@
         <div class="char-info-section">
           <div class="field-label-row"><span class="field-label">해시태그 (쉼표로 구분)</span><span class="field-counter" id="tagsCounter">${(work.tags || []).length}개</span></div>
           <input class="field-input" id="charTagsInput" value="${escHtml((work.tags || []).join(', '))}" placeholder="예: 학교, 도서관, 판타지" />
+          ${allTags.length ? `
+            <div class="home-tags-row char-tags-row ${state.charTagsExpanded ? 'is-expanded' : ''}" id="charTagsRow">
+              <span class="home-tags-label">기존 태그</span>
+              <div class="filter-pills" id="charTagPills">
+                ${allTags.map(t => `<button type="button" class="filter-tag-pill ${curTagSet.has(t) ? 'active' : ''}" data-ctag="${escHtml(t)}" title="클릭하여 태그 추가/제거">#${escHtml(t)}</button>`).join('')}
+              </div>
+              ${allTags.length > 6 ? `<button type="button" class="home-tags-toggle" id="btnToggleCharTags" aria-expanded="${state.charTagsExpanded ? 'true' : 'false'}"><span>${state.charTagsExpanded ? '접기' : '펼치기'}</span>${ICONS.chevDown}</button>` : ''}
+            </div>` : ''}
         </div>
         <div class="char-info-section" style="border-bottom:none;">
           <div class="field-label-row">
@@ -3105,7 +3139,7 @@
     $('btnUploadProfile').onclick = () => $('profileFileInput').click();
     $('profileFileInput').onchange = async (e) => { if (e.target.files?.[0]) await saveProfileAsset(work, e.target.files[0]); };
     $('btnRemoveProfile').onclick = async () => {
-      if (work.profile?.assetPath) { revokeAssetBlobUrl(work.profile.assetPath); state.assetCache.delete(work.profile.assetPath); await idb('assets', 'delete', work.profile.assetPath); }
+      if (work.profile?.assetPath) await clearCachedAsset(work.profile.assetPath);
       work.profile = { assetPath: '', externalUrl: '' };
       scheduleWorkSave(work); renderTopbar(); renderMain();
       toast('프로필 이미지를 제거했습니다.');
@@ -3126,12 +3160,77 @@
       };
     };
     bindCounter('charTitleInput', 'titleCounter', 30, 'title', renderTopbar);
-    bindCounter('charSummaryInput', 'summaryCounter', 35, 'summary');
+    bindCounter('charSummaryInput', 'summaryCounter', 80, 'summary');
+    const tagRank = new Map(allTags.map((t, i) => [t, i]));
+    const getTypingTag = () => {
+      const raw = $('charTagsInput')?.value || '';
+      if (/,\s*$/.test(raw)) return '';
+      return raw.split(',').pop().trim().replace(/^#/, '');
+    };
+    const syncCharTagPills = (typing = '') => {
+      const pillsEl = $('charTagPills');
+      if (!pillsEl) return;
+      const activeSet = new Set(work.tags || []);
+      const q = typing.toLowerCase();
+      const btns = [...pillsEl.querySelectorAll('[data-ctag]')];
+      let hasMatch = false;
+      const rankOf = (t) => {
+        if (!q) return 2;
+        const tl = t.toLowerCase();
+        if (tl.startsWith(q)) { hasMatch = true; return 0; }
+        if (tl.includes(q)) { hasMatch = true; return 1; }
+        return 2;
+      };
+      const ordered = [...btns].sort((a, b) => {
+        const ra = rankOf(a.dataset.ctag), rb = rankOf(b.dataset.ctag);
+        return ra !== rb ? ra - rb : (tagRank.get(a.dataset.ctag) - tagRank.get(b.dataset.ctag));
+      });
+      const moved = ordered.some((btn, i) => btn !== btns[i]);
+      ordered.forEach(btn => {
+        btn.classList.toggle('active', activeSet.has(btn.dataset.ctag));
+        if (moved) pillsEl.appendChild(btn);
+      });
+      if (q && hasMatch) pillsEl.scrollLeft = 0;
+    };
     $('charTagsInput').oninput = (e) => {
-      work.tags = splitCsv(e.target.value).map(s => s.replace(/^#/, '')).filter(Boolean);
+      work.tags = [...new Set(splitCsv(e.target.value).map(s => s.replace(/^#/, '')).filter(Boolean))];
       $('tagsCounter').textContent = `${work.tags.length}개`;
+      syncCharTagPills(getTypingTag());
       scheduleWorkSave(work); renderSidebar();
     };
+    if ($('charTagPills')) {
+      bindHorizontalWheel($('charTagPills'), () => state.charTagsExpanded);
+      $('charTagPills').onclick = (e) => {
+        const btn = e.target.closest('[data-ctag]');
+        if (!btn) return;
+        const tag = btn.dataset.ctag;
+        const typing = getTypingTag();
+        const cur = [...(work.tags || [])];
+        if (typing && tag !== typing && tag.toLowerCase().includes(typing.toLowerCase()) && cur[cur.length - 1] === typing) {
+          cur.pop();
+          if (!cur.includes(tag)) cur.push(tag);
+        } else {
+          const idx = cur.indexOf(tag);
+          if (idx >= 0) cur.splice(idx, 1);
+          else cur.push(tag);
+        }
+        work.tags = cur;
+        $('charTagsInput').value = cur.join(', ');
+        $('tagsCounter').textContent = `${cur.length}개`;
+        syncCharTagPills('');
+        scheduleWorkSave(work); renderSidebar();
+      };
+    }
+    if ($('btnToggleCharTags')) {
+      $('btnToggleCharTags').onclick = () => {
+        state.charTagsExpanded = !state.charTagsExpanded;
+        $('charTagsRow')?.classList.toggle('is-expanded', state.charTagsExpanded);
+        const btn = $('btnToggleCharTags');
+        btn.setAttribute('aria-expanded', state.charTagsExpanded ? 'true' : 'false');
+        const sp = btn.querySelector('span');
+        if (sp) sp.textContent = state.charTagsExpanded ? '접기' : '펼치기';
+      };
+    }
 
     /* Template Section Logic */
     const syncTemplateUI = () => {
@@ -4341,9 +4440,11 @@
     return p;
   }
 
-  async function decodeRemoteWork(b64Content) {
+  async function decodeRemoteWork(b64Content, { allowPrompt = true } = {}) {
     const obj = JSON.parse(b64ToUtf8(b64Content));
-    return obj.__encrypted ? decryptObj(obj, await ensureMasterPass()) : obj;
+    if (!obj.__encrypted) return obj;
+    if (!allowPrompt && !state.masterPass) return null;
+    return decryptObj(obj, await ensureMasterPass());
   }
 
   async function pushWorkToGitHub(work, { skipRender = false } = {}) {
@@ -4352,41 +4453,193 @@
     if (work.profile?.assetPath) {
       const rec = await idb('assets', 'get', work.profile.assetPath);
       if (rec?.dirty && rec.dataUrl) {
-        await ghPutFile(work.profile.assetPath, rec.dataUrl.split(',')[1], `Update asset ${work.profile.assetPath}`);
+        const assetRes = await ghPutFile(work.profile.assetPath, rec.dataUrl.split(',')[1], `Update asset ${work.profile.assetPath}`);
         rec.dirty = false;
+        if (assetRes?.content?.sha) rec.remoteSha = assetRes.content.sha;
         await idb('assets', 'put', rec);
       }
     }
     const cleanWork = { ...work, dirty: false };
+    delete cleanWork.remoteSha;
     const payload = cleanWork.encrypted ? await encryptObj(cleanWork, await ensureMasterPass()) : cleanWork;
     const msg = `Save ${cleanWork.encrypted ? '[Encrypted]' : (cleanWork.title || cleanWork.id)} (${new Date().toLocaleString('ko-KR')})`;
-    await ghPutFile(`works/${work.id}.json`, utf8ToB64(JSON.stringify(payload, null, 2)), msg);
+    const res = await ghPutFile(`works/${work.id}.json`, utf8ToB64(JSON.stringify(payload, null, 2)), msg);
     work.dirty = false;
+    if (res?.content?.sha) work.remoteSha = res.content.sha;
     await idb('works', 'put', work);
     await saveLocalSnapshot(work, 'GitHub 저장 시점');
     if (!skipRender) { updateTopbarStatusDot(); if (isHome()) renderMain(); else renderStatusbar(); }
   }
 
-  async function pullAllFromGitHub() {
+  async function pullAllFromGitHub({ auto = false } = {}) {
     const branch = ghBranch();
     const list = await ghGetFile('works', branch);
-    if (!Array.isArray(list)) return toast('원격 레포에 works/ 폴더가 아직 없습니다.');
-    let loaded = 0;
-    for (const f of list.filter(x => x.type === 'file' && x.name.endsWith('.json'))) {
-      const file = await ghGetFile(`works/${f.name}`, branch);
-      if (!file?.content) continue;
-      const obj = await decodeRemoteWork(file.content);
-      obj.dirty = false;
-      state.deletedQueue = state.deletedQueue.filter(d => d.id !== obj.id);
-      saveDeletedQueue();
-      await idb('works', 'put', obj);
-      const idx = state.works.findIndex(w => w.id === obj.id);
-      if (idx >= 0) state.works[idx] = obj; else state.works.push(obj);
-      loaded++;
+    let remoteFiles = [];
+    if (Array.isArray(list)) {
+      remoteFiles = list.filter(x => x.type === 'file' && x.name.endsWith('.json'));
+    } else if (list === null) {
+      let branchExists = false;
+      try { await ghRequest(`branches/${encodeURIComponent(branch)}`); branchExists = true; } catch {}
+      if (!branchExists) {
+        if (!auto) toast('원격 레포 또는 브랜치를 찾을 수 없습니다.');
+        return;
+      }
+      if (!state.works.some(w => !w.dirty)) {
+        if (!auto) toast('원격 레포에 works/ 폴더가 아직 없습니다.');
+        return;
+      }
+    } else {
+      if (!auto) toast('원격 레포의 works/ 목록을 불러오지 못했습니다.');
+      return;
     }
-    if (state.works.length && !state.works.some(w => w.id === state.activeWorkId)) state.activeWorkId = state.works[0].id;
-    renderAll();
-    toast(`GitHub에서 ${loaded}개 작품을 불러왔습니다.`);
+
+    const remoteIdSet = new Set(remoteFiles.map(f => f.name.replace(/\.json$/, '')));
+    const localById = new Map(state.works.map(w => [w.id, w]));
+    const deletedSet = new Set(state.deletedQueue.map(d => d.id));
+
+    let added = 0, updated = 0, removed = 0, skippedDirty = 0, skippedLocked = 0;
+    let activeWorkChanged = false, activeWorkRemoved = false;
+
+    const toFetch = [];
+    for (const f of remoteFiles) {
+      const id = f.name.replace(/\.json$/, '');
+      const local = localById.get(id);
+      if (local?.dirty) { skippedDirty++; continue; }
+      if (auto && deletedSet.has(id)) continue;
+      if (local && local.remoteSha && f.sha && local.remoteSha === f.sha) continue;
+      toFetch.push(f);
+    }
+
+    const fetched = [];
+    if (toFetch.length) {
+      let cursor = 0, aborted = false;
+      const worker = async () => {
+        while (!aborted && cursor < toFetch.length) {
+          const f = toFetch[cursor++];
+          const file = await ghGetFile(`works/${f.name}`, branch);
+          if (aborted || !file?.content) continue;
+          let obj;
+          try {
+            obj = await decodeRemoteWork(file.content, { allowPrompt: !auto });
+          } catch (err) {
+            if (auto) { skippedLocked++; continue; }
+            aborted = true;
+            throw err;
+          }
+          if (!obj) { skippedLocked++; continue; }
+          fetched.push({ obj, sha: f.sha || file.sha || '' });
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, toFetch.length) }, worker));
+    }
+
+    const assetPathsToCheck = [];
+    for (const { obj } of fetched) {
+      const p = obj.profile?.assetPath;
+      if (!p) continue;
+      const rec = await idb('assets', 'get', p);
+      if (rec && !rec.dirty) assetPathsToCheck.push({ path: p, rec });
+    }
+    if (assetPathsToCheck.length) {
+      try {
+        const assetList = await ghGetFile('assets', branch);
+        if (Array.isArray(assetList)) {
+          const assetShaMap = new Map(assetList.filter(x => x.type === 'file').map(x => [x.path, x.sha]));
+          for (const { path, rec } of assetPathsToCheck) {
+            const rSha = assetShaMap.get(path);
+            if (!rSha || !rec.remoteSha || rec.remoteSha !== rSha) await clearCachedAsset(path);
+          }
+        }
+      } catch {}
+    }
+
+    let deletedQueueChanged = false;
+    for (const { obj, sha } of fetched) {
+      const liveIdx = state.works.findIndex(w => w.id === obj.id);
+      const live = liveIdx >= 0 ? state.works[liveIdx] : null;
+      if (live?.dirty) { skippedDirty++; continue; }
+      obj.dirty = false;
+      if (sha) obj.remoteSha = sha;
+      if (deletedSet.has(obj.id)) {
+        state.deletedQueue = state.deletedQueue.filter(d => d.id !== obj.id);
+        deletedSet.delete(obj.id);
+        deletedQueueChanged = true;
+      }
+      await idb('works', 'put', obj);
+      if (liveIdx >= 0) {
+        const oldAsset = live.profile?.assetPath;
+        if (oldAsset && oldAsset !== obj.profile?.assetPath) await clearCachedAsset(oldAsset);
+        const sameContent = !live.remoteSha && JSON.stringify({ ...live, dirty: false, remoteSha: '' }) === JSON.stringify({ ...obj, dirty: false, remoteSha: '' });
+        state.works[liveIdx] = obj;
+        if (!sameContent) {
+          updated++;
+          if (state.activeWorkId === obj.id) activeWorkChanged = true;
+        }
+      } else {
+        state.works.push(obj);
+        added++;
+      }
+    }
+
+    const toRemove = state.works.filter(w => !w.dirty && !remoteIdSet.has(w.id));
+    if (toRemove.length) {
+      const removeIds = new Set();
+      for (const w of toRemove) {
+        if (w.dirty) continue;
+        clearTimeout(saveTimers.get(w.id));
+        saveTimers.delete(w.id);
+        await idb('works', 'delete', w.id);
+        if (w.profile?.assetPath) await clearCachedAsset(w.profile.assetPath);
+        removeIds.add(w.id);
+        removed++;
+        if (state.activeWorkId === w.id) activeWorkRemoved = true;
+      }
+      if (removeIds.size) state.works = state.works.filter(w => !removeIds.has(w.id));
+    }
+
+    const prevDelLen = state.deletedQueue.length;
+    state.deletedQueue = state.deletedQueue.filter(d => remoteIdSet.has(d.id));
+    if (state.deletedQueue.length !== prevDelLen || deletedQueueChanged) saveDeletedQueue();
+
+    if (activeWorkRemoved || (state.works.length && !state.works.some(w => w.id === state.activeWorkId))) {
+      state.activeWorkId = state.works[0]?.id || null;
+      if (!isHome() && (activeWorkRemoved || !state.activeWorkId)) state.viewMode = 'home';
+    }
+
+    const totalChanged = added + updated + removed;
+    if (totalChanged > 0 || prevDelLen !== state.deletedQueue.length) {
+      if (isHome() || activeWorkRemoved || activeWorkChanged) renderAll();
+      else { renderTopbar(); renderSidebar(); renderStatusbar(); }
+    } else {
+      updateTopbarStatusDot();
+    }
+
+    const parts = [];
+    if (added + updated) parts.push(`불러옴 ${added + updated}건`);
+    if (removed) parts.push(`원격 삭제 반영 ${removed}건`);
+    if (skippedDirty && (!auto || totalChanged > 0)) parts.push(`수정중 ${skippedDirty}건 보호`);
+    if (skippedLocked) parts.push(`암호화 ${skippedLocked}건 생략`);
+
+    if (auto) {
+      if (totalChanged > 0) toast(`자동 동기화 · ${parts.join(' · ')}`);
+      else if (skippedLocked > 0) toast(`자동 동기화 · 암호화 ${skippedLocked}건은 설정에서 불러와주세요.`);
+    } else {
+      toast(totalChanged > 0 ? `동기화 완료 · ${parts.join(' · ')}` : (parts.length ? `이미 최신 상태입니다. (${parts.join(' · ')})` : '이미 최신 상태입니다.'));
+    }
+  }
+
+  async function autoSyncOnBoot() {
+    if (!isGhReady() || !navigator.onLine || state.isSyncing) return;
+    state.isSyncing = true;
+    updateTopbarStatusDot();
+    try {
+      await pullAllFromGitHub({ auto: true });
+    } catch (e) {
+      toast(`자동 동기화 실패: ${e.message}`);
+    } finally {
+      state.isSyncing = false;
+      updateTopbarStatusDot();
+    }
   }
 
   function renderSimpleDiff(oldText, newText) {
@@ -4526,10 +4779,11 @@
     };
 
     $('btnPullAll').onclick = async () => {
-      if (state.isSyncing) return;
+      if (state.isSyncing) return toast('동기화가 이미 진행 중입니다.');
       const btn = $('btnPullAll');
       state.isSyncing = true;
       btn.disabled = true;
+      updateTopbarStatusDot();
       try { await pullAllFromGitHub(); toggleModal('modalSettings', false); }
       catch (e) { toast(e.message); }
       finally { state.isSyncing = false; btn.disabled = false; updateTopbarStatusDot(); }
@@ -4540,6 +4794,7 @@
       const idx = state.works.findIndex(w => w.id === selectedHistoryPayload.id);
       if (idx < 0) return;
       const restored = { ...clone(selectedHistoryPayload), dirty: true };
+      delete restored.remoteSha;
       state.works[idx] = restored;
       await idb('works', 'put', restored);
       toggleModal('modalHistory', false);
@@ -4658,6 +4913,7 @@
     state.activeWorkId = state.works[0].id;
     state.viewMode = 'home';
     renderAll();
+    autoSyncOnBoot();
   }
 
   init();
