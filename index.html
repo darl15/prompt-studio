@@ -956,8 +956,6 @@
     .home-banner-slot {
       width: 100%;
       min-width: 0;
-      border-radius: 14px;
-      overflow: hidden;
     }
     .banner-preview-shell {
       min-height: 74px;
@@ -1023,6 +1021,16 @@
       padding: 6px 10px;
       border-radius: 7px;
       line-height: 1.45;
+    }
+    .banner-err-note {
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      color: var(--danger);
+      background: var(--danger-soft);
+      padding: 6px 10px;
+      border-radius: 7px;
+      line-height: 1.45;
+      word-break: break-word;
     }
     .home-delete-sync {
       height: 34px;
@@ -1752,20 +1760,20 @@
       <div class="form-row">
         <label>실시간 미리보기</label>
         <div class="banner-preview-shell" id="bannerPreviewShell"></div>
+        <div class="banner-err-note hidden" id="bannerErrNote"></div>
       </div>
       <div class="form-row">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-          <label for="bannerCodeInput">HTML / CSS 코드 (비우면 배너 공간이 숨겨집니다)</label>
+          <label for="bannerCodeInput">HTML / CSS / JS 코드 (비우면 배너 공간이 숨겨집니다)</label>
           <div style="display:flex;align-items:center;gap:6px;">
             <button type="button" class="btn btn-xs" id="btnBannerSample">예시 넣기</button>
             <button type="button" class="btn btn-ghost btn-xs" id="btnBannerClear">비우기</button>
           </div>
         </div>
-        <textarea class="banner-code-textarea" id="bannerCodeInput" spellcheck="false" placeholder="<style>...</style>&#10;<div class=&quot;banner&quot;>...</div>"></textarea>
+        <textarea class="banner-code-textarea" id="bannerCodeInput" spellcheck="false" placeholder="&lt;style&gt;...&lt;/style&gt;&#10;&lt;div class=&quot;banner&quot;&gt;...&lt;/div&gt;&#10;&lt;script&gt;...&lt;/script&gt;"></textarea>
       </div>
       <div class="banner-hint">
-        Shadow DOM으로 스타일이 격리되며 테마 변수를 그대로 쓸 수 있습니다:
-        <code>var(--accent)</code> <code>var(--accent-soft)</code> <code>var(--home-panel)</code> <code>var(--text-main)</code> <code>var(--text-muted)</code> <code>var(--border)</code>
+        Shadow DOM으로 스타일이 격리되며 <code>&lt;script&gt;</code> · <code>onclick</code> · <code>document.getElementById</code> 및 테마 변수(<code>var(--accent)</code> <code>var(--home-panel)</code> <code>var(--text-main)</code> 등)를 바로 쓸 수 있습니다.
       </div>
     </div>
     <div class="modal-foot" style="justify-content:space-between;">
@@ -1864,7 +1872,14 @@
   const isMobile = () => window.innerWidth <= 900;
   const isTouchDevice = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || !!window.matchMedia?.('(pointer: coarse)').matches;
   const closeSidebarOnMobile = () => { if (isMobile()) state.sidebarCollapsed = true; };
-  const toggleModal = (id, open = false) => $(id).classList.toggle('open', open);
+  const toggleModal = (id, open = false) => {
+    $(id).classList.toggle('open', open);
+    if (id === 'modalBanner' && !open) {
+      const shell = $('bannerPreviewShell');
+      cleanupBannerHost(shell?.querySelector('.banner-preview-host'));
+      if (shell) shell.innerHTML = '';
+    }
+  };
   const readJsonLS = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } };
   const shiftArray = (arr, idx, delta) => { const [m] = arr.splice(idx, 1); arr.splice(idx + delta, 0, m); };
   function bindHorizontalWheel(el, isExpanded) {
@@ -2304,11 +2319,247 @@
   </div>
 </div>`;
 
-  function renderBannerIntoShadow(host, rawHtml) {
+  const extScriptPromises = new Map();
+  function loadExternalScript(src) {
+    if (extScriptPromises.has(src)) return extScriptPromises.get(src);
+    const existing = [...document.scripts].find(s => s.src === src || s.getAttribute('src') === src);
+    if (existing) {
+      const p = Promise.resolve();
+      extScriptPromises.set(src, p);
+      return p;
+    }
+    const p = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = () => res();
+      s.onerror = () => { extScriptPromises.delete(src); rej(new Error(`외부 스크립트 로드 실패: ${src}`)); };
+      document.head.appendChild(s);
+    });
+    extScriptPromises.set(src, p);
+    return p;
+  }
+
+  const ytReadyQueue = new Set();
+  let ytHookInstalled = false;
+  function scheduleYouTubeReady(cb) {
+    if (window.YT?.Player) {
+      queueMicrotask(() => { try { cb(); } catch {} });
+      return () => {};
+    }
+    if (!ytHookInstalled) {
+      ytHookInstalled = true;
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof prev === 'function') { try { prev(); } catch {} }
+        const list = [...ytReadyQueue];
+        ytReadyQueue.clear();
+        list.forEach(fn => { try { fn(); } catch {} });
+      };
+    }
+    ytReadyQueue.add(cb);
+    return () => ytReadyQueue.delete(cb);
+  }
+
+  function cleanupBannerHost(host) {
+    if (!host?._bannerCleanups) return;
+    for (const fn of host._bannerCleanups) { try { fn(); } catch {} }
+    host._bannerCleanups = [];
+  }
+
+  function renderBannerIntoShadow(host, rawHtml, { exposeGlobals = false, onError = null } = {}) {
     if (!host) return;
-    const clean = String(rawHtml || '').replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/<script\b[^>]*>/gi, '');
+    cleanupBannerHost(host);
+    const cleanups = (host._bannerCleanups = []);
+    let disposed = false;
+    cleanups.push(() => { disposed = true; });
+
+    const tpl = document.createElement('template');
+    tpl.innerHTML = String(rawHtml || '');
+    const extSrcs = [];
+    const scripts = [];
+    tpl.content.querySelectorAll('script').forEach(s => {
+      const srcAttr = s.getAttribute('src');
+      if (srcAttr) extSrcs.push(srcAttr);
+      else if (s.textContent.trim()) scripts.push(s.textContent);
+      s.remove();
+    });
+
     const shadow = host.shadowRoot || host.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `<style>:host{display:block;width:100%;font-family:var(--font-sans);color:var(--text-main);line-height:1.5;}*,*::before,*::after{box-sizing:border-box;}img,svg,video{max-width:100%;height:auto;}a{color:var(--accent-text);}</style>${clean}`;
+    shadow.innerHTML = `<style>:host{display:block;width:100%;font-family:var(--font-sans);color:var(--text-main);line-height:1.5;}*,*::before,*::after{box-sizing:border-box;}img,svg,video{max-width:100%;height:auto;}a{color:var(--accent-text);}</style>`;
+    shadow.appendChild(tpl.content);
+
+    const dedupeScriptInsert = (parent, node, ref) => {
+      if (node?.tagName === 'SCRIPT' && node.src && [...document.scripts].some(s => s.src === node.src)) return node;
+      return ref ? parent.insertBefore(node, ref) : parent.appendChild(node);
+    };
+    const wrapHead = (headEl) => new Proxy(headEl, {
+      get(t, p) {
+        if (p === 'insertBefore') return (n, r) => dedupeScriptInsert(t, n, r);
+        if (p === 'appendChild') return (n) => dedupeScriptInsert(t, n, null);
+        const v = Reflect.get(t, p, t);
+        return typeof v === 'function' ? v.bind(t) : v;
+      }
+    });
+
+    const shadowDoc = new Proxy(document, {
+      get(target, prop) {
+        if (prop === 'getElementById') return (id) => shadow.getElementById(id) || target.getElementById(id);
+        if (prop === 'querySelector') return (sel) => shadow.querySelector(sel) || target.querySelector(sel);
+        if (prop === 'querySelectorAll') return (sel) => {
+          const r = shadow.querySelectorAll(sel);
+          return r.length ? r : target.querySelectorAll(sel);
+        };
+        if (prop === 'getElementsByClassName') return (cls) => {
+          const sel = String(cls || '').trim().split(/\s+/).filter(Boolean).map(c => '.' + CSS.escape(c)).join('');
+          const r = sel ? shadow.querySelectorAll(sel) : [];
+          return r.length ? r : target.getElementsByClassName(cls);
+        };
+        if (prop === 'getElementsByTagName') return (tag) => {
+          const tagStr = String(tag || '*');
+          const r = shadow.querySelectorAll(tagStr);
+          if (r.length) return r;
+          const fallback = target.getElementsByTagName(tagStr);
+          if (tagStr.toLowerCase() === 'script' && fallback.length) {
+            const first = fallback[0];
+            const firstProxy = new Proxy(first, {
+              get(t, p) {
+                if (p === 'parentNode' || p === 'parentElement') {
+                  const parent = t[p];
+                  return parent ? new Proxy(parent, {
+                    get(pt, pp) {
+                      if (pp === 'insertBefore') return (n, ref) => dedupeScriptInsert(pt, n, ref === firstProxy ? t : ref);
+                      if (pp === 'appendChild') return (n) => dedupeScriptInsert(pt, n, null);
+                      const pv = Reflect.get(pt, pp, pt);
+                      return typeof pv === 'function' ? pv.bind(pt) : pv;
+                    }
+                  }) : parent;
+                }
+                const v = Reflect.get(t, p, t);
+                return typeof v === 'function' ? v.bind(t) : v;
+              }
+            });
+            return [firstProxy, ...Array.from(fallback).slice(1)];
+          }
+          return fallback;
+        };
+        if (prop === 'head') return target.head ? wrapHead(target.head) : target.head;
+        if (prop === 'addEventListener') return (type, fn, opts) => {
+          if (type === 'DOMContentLoaded') {
+            if (typeof fn === 'function') queueMicrotask(() => { if (!disposed) { try { fn.call(shadowDoc, new Event('DOMContentLoaded')); } catch (e) { onError?.(e); } } });
+            return;
+          }
+          target.addEventListener(type, fn, opts);
+          cleanups.push(() => target.removeEventListener(type, fn, opts));
+        };
+        const val = Reflect.get(target, prop, target);
+        return typeof val === 'function' ? val.bind(target) : val;
+      }
+    });
+
+    const safeSetTimeout = (fn, ms, ...args) => {
+      const id = window.setTimeout(fn, ms, ...args);
+      cleanups.push(() => window.clearTimeout(id));
+      return id;
+    };
+    const safeSetInterval = (fn, ms, ...args) => {
+      const id = window.setInterval(fn, ms, ...args);
+      cleanups.push(() => window.clearInterval(id));
+      return id;
+    };
+
+    const runScripts = () => {
+      if (disposed || !host.isConnected) return;
+      const bannerScope = {};
+      const reserved = new Set(['event', 'document', 'shadowRoot', 'host', 'setTimeout', 'setInterval', '__exp__', 'window', 'globalThis', 'arguments', 'this', 'default', 'return', 'if', 'for', 'while', 'switch', 'catch', 'try', 'else', 'new', 'typeof', 'void', 'delete', 'in', 'of']);
+
+      if (scripts.length) {
+        const combined = scripts.join('\n;\n');
+        const names = new Set();
+        for (const m of combined.matchAll(/(?:^|[;}\n])[ \t]*(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
+        for (const m of combined.matchAll(/(?:^|[;}\n])[ \t]*(?:var|let|const)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
+        const exportSnippet = [...names]
+          .filter(n => !reserved.has(n))
+          .map(n => `try { if (typeof ${n} !== 'undefined') __exp__[${JSON.stringify(n)}] = ${n}; } catch {}`)
+          .join('\n');
+        try {
+          new Function('document', 'shadowRoot', 'host', 'setTimeout', 'setInterval', '__exp__', `${combined}\n;\n${exportSnippet}`)(
+            shadowDoc, shadow, host, safeSetTimeout, safeSetInterval, bannerScope
+          );
+        } catch (err) {
+          if (onError) onError(err);
+          else console.warn('[Banner script error]', err);
+        }
+      }
+
+      const scopeKeys = Object.keys(bannerScope).filter(k => !reserved.has(k));
+      const scopeVals = scopeKeys.map(k => bannerScope[k]);
+      shadow.querySelectorAll('*').forEach(el => {
+        for (const attr of [...el.attributes]) {
+          if (!/^on[a-z]+$/i.test(attr.name)) continue;
+          const code = attr.value;
+          const evName = attr.name.toLowerCase().slice(2);
+          el.removeAttribute(attr.name);
+          try {
+            const fn = new Function('event', 'document', 'shadowRoot', 'host', 'setTimeout', 'setInterval', ...scopeKeys, code);
+            el.addEventListener(evName, (event) => {
+              try {
+                if (fn.call(el, event, shadowDoc, shadow, host, safeSetTimeout, safeSetInterval, ...scopeVals) === false) event.preventDefault();
+              } catch (err) {
+                if (onError) onError(err);
+                else console.warn('[Banner handler error]', err);
+              }
+            });
+          } catch (err) {
+            if (onError) onError(err);
+            else console.warn('[Banner handler error]', err);
+          }
+        }
+      });
+
+      if (typeof bannerScope.onYouTubeIframeAPIReady === 'function') {
+        const offYT = scheduleYouTubeReady(() => {
+          if (disposed || !host.isConnected || !window.YT?.Player) return;
+          const OrigPlayer = window.YT.Player;
+          const WrappedPlayer = function(target, config) {
+            const resolved = (typeof target === 'string' && !document.getElementById(target))
+              ? (shadow.getElementById(target) || target)
+              : target;
+            const inst = new OrigPlayer(resolved, config);
+            cleanups.push(() => { try { inst?.destroy?.(); } catch {} });
+            return inst;
+          };
+          WrappedPlayer.prototype = OrigPlayer.prototype;
+          window.YT.Player = WrappedPlayer;
+          try { bannerScope.onYouTubeIframeAPIReady(); }
+          catch (err) { if (onError) onError(err); else console.warn('[Banner YT error]', err); }
+          finally { window.YT.Player = OrigPlayer; }
+        });
+        cleanups.push(offYT);
+      }
+
+      if (exposeGlobals) {
+        for (const k of scopeKeys) {
+          if (k === 'onYouTubeIframeAPIReady' || typeof bannerScope[k] !== 'function') continue;
+          const hadOwn = Object.prototype.hasOwnProperty.call(window, k);
+          const prev = window[k];
+          window[k] = bannerScope[k];
+          cleanups.push(() => {
+            if (window[k] !== bannerScope[k]) return;
+            if (hadOwn) window[k] = prev;
+            else delete window[k];
+          });
+        }
+      }
+    };
+
+    if (extSrcs.length) {
+      Promise.all(extSrcs.map(loadExternalScript))
+        .then(() => { if (!disposed) runScripts(); })
+        .catch(err => { if (onError) onError(err); else console.warn('[Banner script load error]', err); });
+    } else {
+      runScripts();
+    }
   }
   const persistHiddenTags = () => localStorage.setItem('ps_hidden_tags', JSON.stringify([...state.hiddenTags]));
 
@@ -2741,6 +2992,7 @@
 
   /* ================= MAIN VIEWS ================= */
   function renderMain() {
+    cleanupBannerHost($('homeBannerSlot'));
     cmEditor = null;
     editorFindCtrl = null;
     const main = $('mainPane');
@@ -2870,7 +3122,7 @@
         </div>
       </div>`;
 
-    if (!state.stealthMode && state.bannerHtml.trim()) renderBannerIntoShadow($('homeBannerSlot'), state.bannerHtml);
+    if (!state.stealthMode && state.bannerHtml.trim()) renderBannerIntoShadow($('homeBannerSlot'), state.bannerHtml, { exposeGlobals: true });
 
     let gridRenderSeq = 0, suppressTagClickUntil = 0;
 
@@ -4690,12 +4942,16 @@
       ? `GitHub 동기화 · ${state.config.repo}/site/banner.html${state.bannerDirty ? ' (미반영)' : ''}`
       : '로컬 저장 전용 (GitHub 연동 시 자동 동기화)';
 
+    const errEl = $('bannerErrNote');
     const updatePreview = () => {
       const code = ta.value;
       const has = !!code.trim();
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
       shell.classList.toggle('has-content', has);
       if (!has) {
-        shell.innerHTML = '<div class="banner-preview-empty">HTML/CSS를 입력하면 여기에 배너가 실시간으로 표시됩니다.</div>';
+        cleanupBannerHost(shell.querySelector('.banner-preview-host'));
+        shell.innerHTML = '<div class="banner-preview-empty">HTML/CSS/JS를 입력하면 여기에 배너가 실시간으로 표시됩니다.</div>';
         return;
       }
       let host = shell.querySelector('.banner-preview-host');
@@ -4703,11 +4959,16 @@
         shell.innerHTML = '<div class="banner-preview-host" style="width:100%;"></div>';
         host = shell.querySelector('.banner-preview-host');
       }
-      renderBannerIntoShadow(host, code);
+      renderBannerIntoShadow(host, code, {
+        onError: (err) => {
+          errEl.textContent = `스크립트 오류: ${err?.message || err}`;
+          errEl.classList.remove('hidden');
+        }
+      });
     };
 
     let timer = null;
-    ta.oninput = () => { clearTimeout(timer); timer = setTimeout(updatePreview, 120); };
+    ta.oninput = () => { clearTimeout(timer); timer = setTimeout(updatePreview, /<script\b/i.test(ta.value) ? 280 : 120); };
     ta.onkeydown = (e) => {
       if (e.key === 'Tab') {
         e.preventDefault();
@@ -5188,7 +5449,7 @@
 
     // Modals, Dropdowns & Shortcuts
     document.querySelectorAll('[data-close-modal]').forEach(b => { b.onclick = () => toggleModal(b.dataset.closeModal, false); });
-    document.querySelectorAll('.modal-backdrop').forEach(mb => { mb.onclick = (e) => { if (e.target === mb) mb.classList.remove('open'); }; });
+    document.querySelectorAll('.modal-backdrop').forEach(mb => { mb.onclick = (e) => { if (e.target === mb) toggleModal(mb.id, false); }; });
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.dropdown-menu')) closeDropdown();
       if (!e.target.closest('#tokenPopoverRoot') && !e.target.closest('#statusbar')) closeTokenPopover();
@@ -5210,7 +5471,7 @@
       } else if (e.key === 'Escape') {
         if (state.viewMode === 'editor' && state.showEditorFind && editorFindCtrl) editorFindCtrl.close();
         closeDropdown(); closeTokenPopover();
-        document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+        document.querySelectorAll('.modal-backdrop.open').forEach(m => toggleModal(m.id, false));
       }
     });
   }
