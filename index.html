@@ -1652,8 +1652,8 @@
   line-height: 1.3;
 }
 .gallery-summary {
-  line-height: 1.2; /* 줄간격 축소 (기존 1.6) */
-  height: 2.4em;    /* 반드시 line-height의 정확히 2배 */
+  line-height: 1.35; /* 줄간격 축소 (기존 1.6) */
+  height: 2.7em;    /* 반드시 line-height의 정확히 2배 */
   height: 2lh;
   min-height: 0;
   flex-shrink: 0;
@@ -1670,7 +1670,11 @@
 @media (max-width: 680px) {
   .gallery-title { font-size: 14px; }                  /* 모바일 기본·일코 */
 }
-
+/* 로어북·텍스트 카드 편집 시 입력창이 완료 버튼을 밀어내는 현상 방지 */
+.card-edit-box .form-input {
+  min-width: 0;
+  width: 100%;
+}
   </style>
 </head>
 <body>
