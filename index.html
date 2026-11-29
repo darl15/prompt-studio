@@ -933,6 +933,97 @@
       transform: translateY(-1px);
       box-shadow: 0 6px 14px var(--accent-ring);
     }
+    .topbar:not(.in-work) .home-banner-btn {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--home-panel);
+      color: var(--text-secondary);
+      transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+    }
+    .topbar:not(.in-work) .home-banner-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+      transform: translateY(-1px);
+    }
+    .topbar:not(.in-work) .home-banner-btn.has-banner {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+    }
+    .home-banner-slot {
+      width: 100%;
+      min-width: 0;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .banner-preview-shell {
+      min-height: 74px;
+      max-height: 280px;
+      overflow: auto;
+      padding: 12px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 12px;
+      background: var(--home-canvas);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .banner-preview-shell.has-content {
+      display: block;
+      padding: 0;
+      border-style: solid;
+      border-color: var(--home-line);
+      background: transparent;
+    }
+    .banner-preview-empty {
+      font-size: 12px;
+      color: var(--text-faint);
+      text-align: center;
+      line-height: 1.5;
+    }
+    .banner-code-textarea {
+      width: 100%;
+      min-height: 196px;
+      padding: 11px 13px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      resize: vertical;
+      outline: none;
+      transition: border-color .14s ease, box-shadow .14s ease;
+    }
+    .banner-code-textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-ring);
+    }
+    .banner-hint {
+      font-size: 11.5px;
+      color: var(--text-faint);
+      line-height: 1.55;
+    }
+    .banner-hint code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+    }
+    .banner-stealth-note {
+      font-size: 11.5px;
+      color: var(--amber);
+      background: var(--amber-soft);
+      padding: 6px 10px;
+      border-radius: 7px;
+      line-height: 1.45;
+    }
     .home-delete-sync {
       height: 34px;
       border-radius: 9px;
@@ -1464,6 +1555,7 @@
       .home-sort-wrap { height: 32px; padding: 0 6px 0 9px; border-radius: 8px; }
       .home-sort-select { height: 30px; min-width: 62px; padding-right: 12px; font-size: 11.5px; }
       .home-new-work-btn { height: 32px; padding: 0 10px; border-radius: 8px; font-size: 11.5px; }
+      .topbar:not(.in-work) .home-banner-btn { width: 32px; height: 32px; border-radius: 8px; }
       .home-delete-sync { height: 32px; padding: 0 8px; border-radius: 8px; font-size: 11px; }
       .home-filter-bar { padding: 10px; border-radius: 13px; gap: 9px; }
       .home-filter-row { gap: 8px; }
@@ -1539,6 +1631,7 @@
       <button class="btn btn-ghost" id="btnHistory" title="GitHub 커밋 및 로컬 스냅샷 비교"></button>
     </div>
     <div class="topbar-right">
+      <button class="btn btn-ghost btn-icon home-banner-btn hidden" id="btnTopBanner" title="홈 배너 HTML 편집" aria-label="홈 배너 편집"></button>
       <button class="btn btn-primary home-new-work-btn hidden" id="btnTopNewWork" title="새 작품 만들기"></button>
       <button class="btn btn-ghost btn-icon top-menu-btn" id="btnTopMenu" title="설정 및 메뉴" aria-label="설정 및 메뉴"></button>
       <button class="btn btn-primary" id="btnGitSave" title="GitHub에 커밋 저장"></button>
@@ -1647,6 +1740,44 @@
   </div>
 </div>
 
+<!-- Home Banner Modal -->
+<div class="modal-backdrop" id="modalBanner">
+  <div class="modal modal-lg">
+    <div class="modal-head">
+      <span>홈 배너 HTML 편집</span>
+      <button class="tree-mini-btn" data-close-modal="modalBanner" id="closeBannerIcon" aria-label="닫기"></button>
+    </div>
+    <div class="modal-body">
+      <div class="banner-stealth-note hidden" id="bannerStealthNote">현재 일코모드가 켜져 있어 홈 화면에서는 배너가 자동으로 숨겨집니다.</div>
+      <div class="form-row">
+        <label>실시간 미리보기</label>
+        <div class="banner-preview-shell" id="bannerPreviewShell"></div>
+      </div>
+      <div class="form-row">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <label for="bannerCodeInput">HTML / CSS 코드 (비우면 배너 공간이 숨겨집니다)</label>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" class="btn btn-xs" id="btnBannerSample">예시 넣기</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnBannerClear">비우기</button>
+          </div>
+        </div>
+        <textarea class="banner-code-textarea" id="bannerCodeInput" spellcheck="false" placeholder="<style>...</style>&#10;<div class=&quot;banner&quot;>...</div>"></textarea>
+      </div>
+      <div class="banner-hint">
+        Shadow DOM으로 스타일이 격리되며 테마 변수를 그대로 쓸 수 있습니다:
+        <code>var(--accent)</code> <code>var(--accent-soft)</code> <code>var(--home-panel)</code> <code>var(--text-main)</code> <code>var(--text-muted)</code> <code>var(--border)</code>
+      </div>
+    </div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <span id="bannerSyncHint" style="font-size:11.5px;color:var(--text-faint);"></span>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="btn btn-sm" data-close-modal="modalBanner">취소</button>
+        <button class="btn btn-primary btn-sm" id="btnSaveBanner">저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast-wrap" id="toastWrap"></div>
 
 <script>
@@ -1701,6 +1832,7 @@
     move: svg('<polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/>', 13.5),
     layers: svg('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', 14),
     star: svg('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>', 13.5),
+    banner: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="7" y1="15" x2="13" y2="15"/>', 16),
     check: svg('<polyline points="20 6 9 17 4 12"/>', 14, 1.9)
   };
 
@@ -2020,6 +2152,9 @@
     selectedTemplateId: '',
     editingCardIds: new Set(), assetCache: new Map(), assetBlobUrlCache: new Map(), imgSquareCache: new Map(), jsxPropsMap: new Map(),
     deletedQueue: readJsonLS('ps_deleted_queue', []),
+    bannerHtml: localStorage.getItem('ps_banner_html') || '',
+    bannerDirty: localStorage.getItem('ps_banner_dirty') === '1',
+    bannerRemoteSha: localStorage.getItem('ps_banner_sha') || '',
     config: { owner: '', repo: '', branch: 'main', token: '', rememberPass: true },
     masterPass: '',
     theme: localStorage.getItem('ps_theme') || 'light',
@@ -2141,6 +2276,40 @@
   }
 
   const saveDeletedQueue = () => localStorage.setItem('ps_deleted_queue', JSON.stringify(state.deletedQueue));
+  const persistBanner = () => {
+    localStorage.setItem('ps_banner_html', state.bannerHtml);
+    localStorage.setItem('ps_banner_dirty', state.bannerDirty ? '1' : '0');
+    localStorage.setItem('ps_banner_sha', state.bannerRemoteSha || '');
+  };
+  const BANNER_SAMPLE_HTML = `<style>
+  .box {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    padding: 16px 20px; border-radius: 14px;
+    background: var(--home-panel); border: 1px solid var(--home-line);
+    box-shadow: var(--home-shadow);
+  }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 700;
+    padding: 2px 8px; border-radius: 999px; margin-bottom: 6px;
+    background: var(--accent-soft); color: var(--accent-text);
+  }
+  .title { font-size: 15px; font-weight: 750; color: var(--text-main); letter-spacing: -.03em; }
+  .desc { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+</style>
+<div class="box">
+  <div>
+    <span class="badge">ARCHIVE NOTICE</span>
+    <div class="title">나만의 프롬프트 작업실</div>
+    <div class="desc">여기에 공지, 작업 메모, 무드보드 이미지 등을 HTML/CSS로 자유롭게 꾸밀 수 있습니다.</div>
+  </div>
+</div>`;
+
+  function renderBannerIntoShadow(host, rawHtml) {
+    if (!host) return;
+    const clean = String(rawHtml || '').replace(/<script\b[\s\S]*?<\/script>/gi, '').replace(/<script\b[^>]*>/gi, '');
+    const shadow = host.shadowRoot || host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = `<style>:host{display:block;width:100%;font-family:var(--font-sans);color:var(--text-main);line-height:1.5;}*,*::before,*::after{box-sizing:border-box;}img,svg,video{max-width:100%;height:auto;}a{color:var(--accent-text);}</style>${clean}`;
+  }
   const persistHiddenTags = () => localStorage.setItem('ps_hidden_tags', JSON.stringify([...state.hiddenTags]));
 
   async function flushDeletedToGitHub() {
@@ -2423,6 +2592,7 @@
       btnToggleSidebar: ICONS.sidebar,
       btnGoHome: ICONS.home,
       btnHistory: `${ICONS.history}<span class="hide-xs">이전 작업내역</span>`,
+      btnTopBanner: ICONS.banner,
       btnTopNewWork: `${ICONS.plus}<span>새 작품</span>`,
       btnTopMenu: `${ICONS.settings}<span class="pill-dot top-menu-dot" id="topMenuDot"></span>`,
       btnGitSave: `${ICONS.save}<span class="hide-xs">저장</span>`,
@@ -2434,13 +2604,14 @@
       btnExportTxt: `${ICONS.download}<span>TXT</span>`,
       closeSettingsIcon: ICONS.close,
       closeHistoryIcon: ICONS.close,
-      closeFormIcon: ICONS.close
+      closeFormIcon: ICONS.close,
+      closeBannerIcon: ICONS.close
     }).forEach(([id, html]) => { $(id).innerHTML = html; });
   }
 
   const getSyncDotClass = () => {
     if (state.isSyncing) return 'syncing';
-    const anyDirty = state.deletedQueue.length > 0 || (isHome() ? state.works.some(w => w.dirty) : !!getActiveWork()?.dirty);
+    const anyDirty = state.deletedQueue.length > 0 || state.bannerDirty || (isHome() ? state.works.some(w => w.dirty) : !!getActiveWork()?.dirty);
     return anyDirty ? 'dirty' : (isGhReady() ? 'connected' : '');
   };
 
@@ -2456,6 +2627,8 @@
     $('topbar').classList.toggle('in-work', !home);
     WORK_TOPBAR_IDS.forEach(id => $(id).classList.toggle('hidden', home));
     $('homeBrandTitle').classList.toggle('hidden', !home);
+    $('btnTopBanner').classList.toggle('hidden', !home);
+    $('btnTopBanner').classList.toggle('has-banner', !!state.bannerHtml.trim());
     $('btnTopNewWork').classList.toggle('hidden', !home);
     updateTopbarStatusDot();
     if (home) return;
@@ -2649,6 +2822,7 @@
     main.innerHTML = `
       <div class="home-scroll">
         <div class="home-wrap">
+          ${!state.stealthMode && state.bannerHtml.trim() ? '<div class="home-banner-slot" id="homeBannerSlot"></div>' : ''}
           <header class="home-toolbar" aria-label="작품 라이브러리">
             <div class="home-toolbar-title">
               <h1>작품 라이브러리</h1>
@@ -2695,6 +2869,8 @@
           <div class="gallery-grid" id="galleryGrid"></div>
         </div>
       </div>`;
+
+    if (!state.stealthMode && state.bannerHtml.trim()) renderBannerIntoShadow($('homeBannerSlot'), state.bannerHtml);
 
     let gridRenderSeq = 0, suppressTagClickUntil = 0;
 
@@ -4471,27 +4647,129 @@
     if (!skipRender) { updateTopbarStatusDot(); if (isHome()) renderMain(); else renderStatusbar(); }
   }
 
+  async function pushBannerToGitHub() {
+    if (!state.bannerHtml.trim()) {
+      await ghDeleteFile('site/banner.html', 'Clear site banner');
+      state.bannerRemoteSha = '';
+      state.bannerDirty = false;
+      persistBanner();
+      return;
+    }
+    const res = await ghPutFile('site/banner.html', utf8ToB64(state.bannerHtml), `Update site banner (${new Date().toLocaleString('ko-KR')})`);
+    state.bannerRemoteSha = res?.content?.sha || '';
+    state.bannerDirty = false;
+    persistBanner();
+  }
+
+  function applyRemoteBanner(bannerFile, remoteValid) {
+    if (bannerFile === undefined || state.bannerDirty) return '';
+    if (bannerFile && bannerFile.content !== undefined) {
+      if (state.bannerRemoteSha && bannerFile.sha && state.bannerRemoteSha === bannerFile.sha) return '';
+      const remoteHtml = b64ToUtf8(bannerFile.content);
+      const changed = remoteHtml !== state.bannerHtml;
+      state.bannerHtml = remoteHtml;
+      state.bannerRemoteSha = bannerFile.sha || '';
+      state.bannerDirty = false;
+      persistBanner();
+      return changed ? 'updated' : '';
+    }
+    if (bannerFile === null && remoteValid && state.bannerHtml.trim()) {
+      state.bannerHtml = '';
+      state.bannerRemoteSha = '';
+      persistBanner();
+      return 'cleared';
+    }
+    return '';
+  }
+
+  function openBannerModal() {
+    const ta = $('bannerCodeInput'), shell = $('bannerPreviewShell');
+    ta.value = state.bannerHtml || '';
+    $('bannerStealthNote').classList.toggle('hidden', !state.stealthMode);
+    $('bannerSyncHint').textContent = isGhReady()
+      ? `GitHub 동기화 · ${state.config.repo}/site/banner.html${state.bannerDirty ? ' (미반영)' : ''}`
+      : '로컬 저장 전용 (GitHub 연동 시 자동 동기화)';
+
+    const updatePreview = () => {
+      const code = ta.value;
+      const has = !!code.trim();
+      shell.classList.toggle('has-content', has);
+      if (!has) {
+        shell.innerHTML = '<div class="banner-preview-empty">HTML/CSS를 입력하면 여기에 배너가 실시간으로 표시됩니다.</div>';
+        return;
+      }
+      let host = shell.querySelector('.banner-preview-host');
+      if (!host) {
+        shell.innerHTML = '<div class="banner-preview-host" style="width:100%;"></div>';
+        host = shell.querySelector('.banner-preview-host');
+      }
+      renderBannerIntoShadow(host, code);
+    };
+
+    let timer = null;
+    ta.oninput = () => { clearTimeout(timer); timer = setTimeout(updatePreview, 120); };
+    ta.onkeydown = (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const s = ta.selectionStart, end = ta.selectionEnd;
+        ta.value = ta.value.slice(0, s) + '  ' + ta.value.slice(end);
+        ta.selectionStart = ta.selectionEnd = s + 2;
+        updatePreview();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        $('btnSaveBanner').click();
+      }
+    };
+    $('btnBannerSample').onclick = () => {
+      if (ta.value.trim() && !confirm('현재 입력된 내용을 예시 코드로 덮어쓸까요?')) return;
+      ta.value = BANNER_SAMPLE_HTML;
+      updatePreview();
+      ta.focus();
+    };
+    $('btnBannerClear').onclick = () => {
+      ta.value = '';
+      updatePreview();
+      ta.focus();
+    };
+
+    updatePreview();
+    toggleModal('modalBanner', true);
+    setTimeout(() => ta.focus(), 40);
+  }
+
   async function pullAllFromGitHub({ auto = false } = {}) {
     const branch = ghBranch();
-    const list = await ghGetFile('works', branch);
-    let remoteFiles = [];
+    const [list, bannerFile] = await Promise.all([
+      ghGetFile('works', branch),
+      ghGetFile('site/banner.html', branch).catch(() => undefined)
+    ]);
+    let remoteFiles = [], remoteValid = false;
     if (Array.isArray(list)) {
       remoteFiles = list.filter(x => x.type === 'file' && x.name.endsWith('.json'));
+      remoteValid = true;
     } else if (list === null) {
-      let branchExists = false;
-      try { await ghRequest(`branches/${encodeURIComponent(branch)}`); branchExists = true; } catch {}
-      if (!branchExists) {
+      try { await ghRequest(`branches/${encodeURIComponent(branch)}`); remoteValid = true; } catch {}
+      if (!remoteValid) {
         if (!auto) toast('원격 레포 또는 브랜치를 찾을 수 없습니다.');
         return;
       }
+      const bEarly = applyRemoteBanner(bannerFile, true);
       if (!state.works.some(w => !w.dirty)) {
-        if (!auto) toast('원격 레포에 works/ 폴더가 아직 없습니다.');
+        if (bEarly) {
+          renderTopbar();
+          if (isHome()) renderMain();
+          toast(auto ? `자동 동기화 · 배너 ${bEarly === 'cleared' ? '삭제 반영' : '불러옴'}` : `배너 ${bEarly === 'cleared' ? '삭제를 반영했습니다.' : '동기화 완료!'}`);
+        } else if (!auto) {
+          toast('원격 레포에 works/ 폴더가 아직 없습니다.');
+        }
         return;
       }
     } else {
       if (!auto) toast('원격 레포의 works/ 목록을 불러오지 못했습니다.');
       return;
     }
+
+    const bannerChange = applyRemoteBanner(bannerFile, remoteValid);
 
     const remoteIdSet = new Set(remoteFiles.map(f => f.name.replace(/\.json$/, '')));
     const localById = new Map(state.works.map(w => [w.id, w]));
@@ -4606,7 +4884,7 @@
       if (!isHome() && (activeWorkRemoved || !state.activeWorkId)) state.viewMode = 'home';
     }
 
-    const totalChanged = added + updated + removed;
+    const totalChanged = added + updated + removed + (bannerChange ? 1 : 0);
     if (totalChanged > 0 || prevDelLen !== state.deletedQueue.length) {
       if (isHome() || activeWorkRemoved || activeWorkChanged) renderAll();
       else { renderTopbar(); renderSidebar(); renderStatusbar(); }
@@ -4617,6 +4895,8 @@
     const parts = [];
     if (added + updated) parts.push(`불러옴 ${added + updated}건`);
     if (removed) parts.push(`원격 삭제 반영 ${removed}건`);
+    if (bannerChange === 'updated') parts.push('배너 업데이트');
+    else if (bannerChange === 'cleared') parts.push('배너 삭제 반영');
     if (skippedDirty && (!auto || totalChanged > 0)) parts.push(`수정중 ${skippedDirty}건 보호`);
     if (skippedLocked) parts.push(`암호화 ${skippedLocked}건 생략`);
 
@@ -4714,6 +4994,38 @@
     $('sidebarBackdrop').onclick = () => { state.sidebarCollapsed = true; renderSidebar(); };
     $('btnWorkMenu').onclick = (e) => { e.stopPropagation(); toggleDropdown(e.currentTarget, openWorkMenu); };
     $('btnBranchMenu').onclick = (e) => { e.stopPropagation(); toggleDropdown(e.currentTarget, openBranchMenu); };
+    $('btnTopBanner').onclick = openBannerModal;
+    $('btnSaveBanner').onclick = async () => {
+      const nextHtml = $('bannerCodeInput').value;
+      const changed = nextHtml !== state.bannerHtml;
+      toggleModal('modalBanner', false);
+      if (!changed && !state.bannerDirty) return;
+      state.bannerHtml = nextHtml;
+      state.bannerDirty = true;
+      persistBanner();
+      renderTopbar();
+      if (isHome()) renderMain();
+
+      if (isGhReady() && navigator.onLine) {
+        if (state.isSyncing) {
+          toast('배너를 로컬에 저장했습니다. 동기화 후 다시 반영해 주세요.');
+          return;
+        }
+        state.isSyncing = true;
+        updateTopbarStatusDot();
+        try {
+          await pushBannerToGitHub();
+          toast(state.bannerHtml.trim() ? '배너를 저장하고 GitHub에 반영했습니다.' : '배너를 비우고 GitHub에 반영했습니다.');
+        } catch (e) {
+          toast(`배너 로컬 저장 완료 (GitHub 반영 실패: ${e.message})`);
+        } finally {
+          state.isSyncing = false;
+          updateTopbarStatusDot();
+        }
+      } else {
+        toast(state.bannerHtml.trim() ? '배너를 로컬에 저장했습니다.' : '배너를 비웠습니다.');
+      }
+    };
     $('btnTopNewWork').onclick = createAndOpenNewWork;
     $('btnTopMenu').onclick = (e) => { e.stopPropagation(); toggleDropdown(e.currentTarget, openTopMenu); };
     $('btnHistory').onclick = () => {
@@ -4757,17 +5069,21 @@
     $('btnPushAll').onclick = async () => {
       if (state.isSyncing) return;
       const dirtyWorks = state.works.filter(w => w.dirty);
-      if (!dirtyWorks.length && !state.deletedQueue.length) return toast('변경된 작품이 없습니다.');
+      const pushBanner = state.bannerDirty;
+      if (!dirtyWorks.length && !state.deletedQueue.length && !pushBanner) return toast('변경된 항목이 없습니다.');
       const btn = $('btnPushAll');
       state.isSyncing = true;
       btn.disabled = true;
+      updateTopbarStatusDot();
       try {
         toast('변경된 항목 GitHub 반영 중...');
         for (const w of dirtyWorks) await pushWorkToGitHub(w, { skipRender: true });
         const delCnt = await flushDeletedToGitHub();
+        if (pushBanner) await pushBannerToGitHub();
         const parts = [];
         if (dirtyWorks.length) parts.push(`수정된 ${dirtyWorks.length}개 업로드`);
         if (delCnt) parts.push(`원격 삭제 ${delCnt}건`);
+        if (pushBanner) parts.push('배너 반영');
         toast(parts.length ? `${parts.join(' · ')} 완료!` : '동기화 완료!');
       } catch (e) { toast(e.message); }
       finally {
