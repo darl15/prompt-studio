@@ -1295,7 +1295,17 @@
       line-height: 1.48;
       letter-spacing: -.015em;
     }
-    .gallery-tags { gap: 5px; margin-top: 1px; }
+    .gallery-tags {
+  gap: 5px;
+  margin-top: 1px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  font-size: 10px; /* +1 크기를 태그 칩과 통일 */
+}
+.gallery-tags > * {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
     .gallery-tag-link {
       padding: 2px 7px;
       border: 1px solid var(--home-line);
