@@ -1238,7 +1238,6 @@
       flex-shrink: 0;
       transition: background .14s ease, border-color .14s ease, color .14s ease;
     }
-    .home-tags-row.is-expanded .home-tags-reset { margin-top: 1px; }
     @media (hover: hover) {
       .home-tags-toggle:hover {
         background: var(--bg-subtle);
@@ -1627,7 +1626,7 @@
       .gallery-grid.is-stealth .stealth-foot-meta { font-size: 9.5px; gap: 3.5px; }
       .gallery-grid.is-stealth .stealth-branch svg { width: 10px; height: 10px; }
       .gallery-grid.is-stealth .stealth-status-dot { width: 6px; height: 6px; }
-      .home-tags-reset { height: 24px; padding: 0 7px; font-size: 9.5px; }
+      .home-tags-reset { height: 25px; padding: 0 8px; font-size: 10.5px; }
       .gallery-empty-state { min-height: 220px; padding: 30px 14px; }
     }
     @media (max-width: 380px) {
@@ -1688,6 +1687,16 @@
 .home-tags-reset,
 .home-tags-toggle {
   font-size: 12px;   /* 글자 크기 (기존 10.5px) */
+}
+
+@media (max-width: 680px) {
+  .lore-bar {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 6px 10px;
+  }
+  .lore-bar label span { display: none; }
+  .lore-bar .lore-input { min-width: 0; }
 }
   </style>
 </head>
@@ -3171,8 +3180,8 @@
             ${topTags.length ? `
               <div class="home-tags-row ${state.homeTagsExpanded ? 'is-expanded' : ''}" id="homeTagsRow">
                 <span class="home-tags-label" title="태그를 꾹 누르면 해당 태그 작품을 숨깁니다">태그</span>
-                <button type="button" class="home-tags-reset hidden" id="btnClearHiddenTags" title="숨긴 태그 모두 해제"></button>
                 <div class="filter-pills" id="homeTagPills">
+                <button type="button" class="home-tags-reset hidden" id="btnClearHiddenTags" title="숨긴 태그 모두 해제"></button>
                   ${topTags.map(t => {
                     const isExcl = state.hiddenTags.has(t);
                     return `<button type="button" class="filter-tag-pill ${state.homeTag === t ? 'active' : ''} ${isExcl ? 'excluded' : ''}" data-htag="${escHtml(t)}" title="${isExcl ? '숨김 중 · 클릭하거나 꾹 눌러 해제' : '클릭: 필터 · 꾹 누르기: 태그 숨김'}">#${escHtml(t)}</button>`;
