@@ -1374,6 +1374,8 @@
     /* Stealth Mode (일코모드): zero images, uniform height, text-only tags */
     .gallery-grid.is-stealth { gap: 12px; align-items: stretch; }
     .gallery-grid.is-stealth .gallery-card {
+      position: relative;
+      overflow: hidden;
       gap: 0;
       padding: 13px 14px 11px;
       border: 1px solid var(--home-line);
@@ -1424,40 +1426,20 @@
       flex-wrap: nowrap;
       overflow: hidden;
       align-items: center;
-      gap: 7px;
-      min-height: 18px;
-      margin-top: 1px;
+      gap: 4px;
+      min-height: 21px;
+      margin-top: 2px;
     }
     .gallery-grid.is-stealth .gallery-tags > * { white-space: nowrap; flex-shrink: 0; }
-    .gallery-grid.is-stealth .gallery-tag-link {
-      padding: 0;
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-      color: var(--text-muted);
-      font-size: 10.5px;
-      line-height: 1.4;
-    }
-    .gallery-grid.is-stealth .gallery-tag-link.active {
-      border: 0;
-      background: transparent;
-      color: var(--accent-text);
-      font-weight: 700;
-    }
-    @media (hover: hover) {
-      .gallery-grid.is-stealth .gallery-tag-link:hover:not(.active) {
-        border: 0;
-        background: transparent;
-        color: var(--text-main);
-      }
-    }
     .gallery-grid.is-stealth .stealth-tag-more {
       font-size: 10px;
       color: var(--text-faint);
+      padding-left: 1px;
     }
     .gallery-grid.is-stealth .stealth-foot {
-      margin-top: 0px;
-      padding-top: 1px;
+      margin-top: auto;
+      padding-top: 9px;
+      border-top: 1px solid var(--home-line);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1481,13 +1463,19 @@
     }
     .gallery-grid.is-stealth .stealth-branch svg { width: 11px; height: 11px; opacity: 0.8; }
     .gallery-grid.is-stealth .stealth-status-dot {
-      width: 5.5px;
-      height: 5.5px;
+      width: 7px;
+      height: 7px;
       border-radius: 999px;
       flex-shrink: 0;
     }
-    .gallery-grid.is-stealth .stealth-status-dot.synced { background: #22b879; box-shadow: 0 0 0 2px rgba(34, 184, 121, 0.14); }
-    .gallery-grid.is-stealth .stealth-status-dot.wip { background: #e6a23c; box-shadow: 0 0 0 2px rgba(230, 162, 60, 0.16); }
+    .gallery-grid.is-stealth .stealth-status-dot.synced {
+      background: #22b879;
+      box-shadow: 0 0 0 3px rgba(34, 184, 121, 0.14);
+    }
+    .gallery-grid.is-stealth .stealth-status-dot.wip {
+      background: #e6a23c;
+      box-shadow: 0 0 0 3px rgba(230, 162, 60, 0.16);
+    }
 
     .gallery-empty-state {
       grid-column: 1 / -1;
