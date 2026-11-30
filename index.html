@@ -330,7 +330,7 @@
 
     /* Quick Shortcuts Vertical Glass Dock */
     .quick-dock {
-      position: fixed; z-index: 105;
+      position: fixed; z-index: 95;
       max-height: calc(100dvh - 76px); overflow-y: auto; scrollbar-width: none;
       padding: 12px 180px 36px 24px; margin: -12px 0 0 -24px; pointer-events: none;
     }
@@ -4697,6 +4697,9 @@
       ${idx < state.quickLinks.length - 1 ? `<button class="dd-item" id="qlDown"><span>아래로 이동</span>${ICONS.arrowDown}</button>` : ''}
       <div class="dd-sep"></div>
       <button class="dd-item" id="qlDel" style="color:var(--danger);"><span>삭제</span>${ICONS.trash}</button>`);
+    const ar = anchor.getBoundingClientRect(), mr = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(ar.right + 14, window.innerWidth - mr.width - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(ar.top - 6, window.innerHeight - mr.height - 8))}px`;
 
     menu.querySelector('#qlOpen').onclick = () => {
       closeDropdown(); closeQuickDock();
