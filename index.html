@@ -328,47 +328,95 @@
     .topbar:not(.in-work) .brand-p-btn:active { transform: scale(0.94); }
     .topbar:not(.in-work) .brand-p-btn.is-open { box-shadow: 0 0 0 3px var(--accent-ring), 0 6px 14px var(--accent-ring); }
 
-    /* Quick Shortcuts Vertical Dock */
+    /* Quick Shortcuts Vertical Glass Dock */
     .quick-dock {
       position: fixed; z-index: 105;
-      display: flex; flex-direction: column; align-items: flex-start; gap: 7px;
-      max-height: calc(100dvh - 82px); overflow-y: auto; scrollbar-width: none;
-      padding: 4px 180px 14px 8px; margin: -4px 0 0 -8px; pointer-events: none;
+      max-height: calc(100dvh - 76px); overflow-y: auto; scrollbar-width: none;
+      padding: 12px 180px 36px 24px; margin: -12px 0 0 -24px; pointer-events: none;
     }
     .quick-dock::-webkit-scrollbar { display: none; }
+    .qd-tray {
+      pointer-events: auto;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 6px; border-radius: 17px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.58) 100%);
+      backdrop-filter: blur(22px) saturate(190%); -webkit-backdrop-filter: blur(22px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.76);
+      box-shadow: 0 14px 34px -6px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 0 0 0.5px rgba(15, 23, 42, 0.05);
+      transform-origin: top center;
+      animation: qdTrayIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    [data-theme="dark"] .qd-tray {
+      background: linear-gradient(180deg, rgba(34, 39, 48, 0.76) 0%, rgba(24, 28, 35, 0.62) 100%);
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: 0 16px 38px -6px rgba(0, 0, 0, 0.52), 0 2px 8px rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 0.5px rgba(255, 255, 255, 0.05);
+    }
     .qd-item {
-      position: relative; pointer-events: auto;
-      width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
-      background: var(--home-panel); border: 1px solid var(--border); color: var(--text-main);
-      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.11);
+      position: relative;
+      width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.74); color: var(--text-main);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.07), inset 0 0 0 0.5px rgba(15, 23, 42, 0.07);
       user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
       animation: qdDrop 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-      animation-delay: calc(var(--i, 0) * 34ms);
-      transition: transform .15s ease, border-color .15s ease, background .15s ease, color .15s ease;
+      animation-delay: calc(var(--i, 0) * 28ms + 20ms);
+      transition: transform .16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .16s ease, background .16s ease, color .16s ease;
     }
-    .quick-dock.no-anim .qd-item { animation: none; }
-    [data-theme="dark"] .qd-item { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38); }
-    .qd-item:hover { border-color: var(--accent-border); transform: translateY(-1px) scale(1.05); }
-    .qd-item:active, .qd-item.is-pressing { transform: scale(0.92); }
-    .qd-item img { width: 100%; height: 100%; border-radius: 11px; object-fit: cover; display: block; pointer-events: none; }
-    .qd-fallback { font-size: 13.5px; font-weight: 760; color: var(--text-main); line-height: 1; pointer-events: none; }
-    .qd-item.qd-add { border: 1px solid var(--border); color: var(--text-muted); }
-    .qd-item.qd-add:hover { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+    [data-theme="dark"] .qd-item {
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28), inset 0 0 0 0.5px rgba(255, 255, 255, 0.10);
+    }
+    .quick-dock.no-anim .qd-tray, .quick-dock.no-anim .qd-item { animation: none; }
+    .qd-item:hover {
+      transform: scale(1.09);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.13), inset 0 0 0 1px var(--accent-border);
+    }
+    .qd-item:active, .qd-item.is-pressing { transform: scale(0.91); }
+    .qd-item img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; display: block; pointer-events: none; }
+    .qd-fallback { font-size: 13px; font-weight: 760; color: var(--text-main); line-height: 1; pointer-events: none; }
+    .qd-sep {
+      width: 20px; height: 1px; border-radius: 999px; margin: 1px 0; flex-shrink: 0;
+      background: rgba(15, 23, 42, 0.10);
+    }
+    [data-theme="dark"] .qd-sep { background: rgba(255, 255, 255, 0.13); }
+    .qd-item.qd-add {
+      background: rgba(15, 23, 42, 0.04); color: var(--text-muted);
+      box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
+    }
+    [data-theme="dark"] .qd-item.qd-add {
+      background: rgba(255, 255, 255, 0.05);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+    .qd-item.qd-add:hover {
+      background: var(--accent-soft); color: var(--accent-text);
+      box-shadow: inset 0 0 0 1px var(--accent-border);
+    }
     .qd-tip {
-      position: absolute; left: calc(100% + 9px); top: 50%;
+      position: absolute; left: calc(100% + 14px); top: 50%;
       transform: translateY(-50%) translateX(-4px);
-      padding: 4px 9px; border-radius: 7px;
-      background: var(--text-main); color: var(--bg-app);
+      padding: 4px 10px; border-radius: 8px;
+      background: rgba(24, 28, 36, 0.84); color: #ffffff;
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       font-size: 11.5px; font-weight: 600; white-space: nowrap; max-width: 155px;
       overflow: hidden; text-overflow: ellipsis;
-      box-shadow: var(--shadow-sm); pointer-events: none; opacity: 0;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16); pointer-events: none; opacity: 0;
       transition: opacity .14s ease, transform .14s ease;
+    }
+    [data-theme="dark"] .qd-tip {
+      background: rgba(240, 244, 250, 0.90); color: #111827;
+      border-color: rgba(255, 255, 255, 0.5);
     }
     @media (hover: hover) {
       .qd-item:hover .qd-tip, .qd-item:focus-visible .qd-tip { opacity: 1; transform: translateY(-50%) translateX(0); }
     }
+    @keyframes qdTrayIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.92); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
     @keyframes qdDrop {
-      from { opacity: 0; transform: translateY(-10px) scale(0.84); }
+      from { opacity: 0; transform: translateY(-6px) scale(0.88); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .topbar:not(.in-work) .topbar-right { gap: 8px; }
@@ -1057,8 +1105,8 @@
       .topbar:not(.in-work) { height: 56px; min-height: 56px; padding: 0 16px; }
       .topbar:not(.in-work) .brand-title { font-size: 13.5px; gap: 9px; }
       .topbar:not(.in-work) .brand-p-btn { width: 31px; height: 31px; border-radius: 10px; font-size: 15.5px; }
-      .qd-item { width: 35px; height: 35px; border-radius: 11px; }
-      .qd-item img { border-radius: 10px; }
+      .qd-tray { padding: 5px; gap: 5px; border-radius: 15px; }
+      .qd-item { width: 34px; height: 34px; border-radius: 10px; }
       .topbar:not(.in-work) #btnTopMenu { width: 35px; height: 35px; }
       .topbar:not(.in-work) .home-banner-btn { width: 32px; height: 32px; border-radius: 8px; }
 
@@ -4678,22 +4726,25 @@
     btn.setAttribute('aria-expanded', 'true');
 
     const r = btn.getBoundingClientRect();
-    const itemW = window.innerWidth <= 680 ? 35 : 38;
-    const left = Math.max(8, Math.round(r.left + (r.width - itemW) / 2));
+    const trayW = window.innerWidth <= 680 ? 46 : 50;
+    const left = Math.max(8, Math.round(r.left + (r.width - trayW) / 2));
     const top = Math.round(r.bottom + 8);
 
     const root = $('quickDockRoot');
     root.innerHTML = `
       <div class="quick-dock ${animate ? '' : 'no-anim'}" id="quickDock" style="left:${left}px;top:${top}px;">
-        ${state.quickLinks.map((lnk, i) => `
-          <button type="button" class="qd-item" style="--i:${i};" data-qid="${escHtml(lnk.id)}" aria-label="${escHtml(lnk.title)}">
-            ${getShortcutIconHtml(lnk)}
-            <span class="qd-tip">${escHtml(lnk.title)}</span>
-          </button>`).join('')}
-        <button type="button" class="qd-item qd-add" id="btnQuickAdd" style="--i:${state.quickLinks.length};" aria-label="바로가기 추가">
-          ${ICONS.plus}
-          <span class="qd-tip">바로가기 추가</span>
-        </button>
+        <div class="qd-tray">
+          ${state.quickLinks.map((lnk, i) => `
+            <button type="button" class="qd-item" style="--i:${i};" data-qid="${escHtml(lnk.id)}" aria-label="${escHtml(lnk.title)}">
+              ${getShortcutIconHtml(lnk)}
+              <span class="qd-tip">${escHtml(lnk.title)}</span>
+            </button>`).join('')}
+          ${state.quickLinks.length ? '<div class="qd-sep" aria-hidden="true"></div>' : ''}
+          <button type="button" class="qd-item qd-add" id="btnQuickAdd" style="--i:${state.quickLinks.length};" aria-label="바로가기 추가">
+            ${ICONS.plus}
+            <span class="qd-tip">바로가기 추가</span>
+          </button>
+        </div>
       </div>`;
 
     const dock = $('quickDock');
@@ -5258,7 +5309,7 @@
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.dropdown-menu')) closeDropdown();
       if (!e.target.closest('#tokenPopoverRoot') && !e.target.closest('#statusbar')) closeTokenPopover();
-      if (state.quickDockOpen && !e.target.closest('.qd-item') && !e.target.closest('#btnQuickDock') && !e.target.closest('.dropdown-menu') && !e.target.closest('.modal-backdrop')) closeQuickDock();
+      if (state.quickDockOpen && !e.target.closest('.qd-tray') && !e.target.closest('#btnQuickDock') && !e.target.closest('.dropdown-menu') && !e.target.closest('.modal-backdrop')) closeQuickDock();
     });
     window.addEventListener('resize', () => { if (state.quickDockOpen) renderQuickDock(false); });
     document.addEventListener('keydown', async (e) => {
