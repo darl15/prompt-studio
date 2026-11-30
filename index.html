@@ -314,13 +314,62 @@
       background: var(--bg-app); border-bottom: 1px solid var(--home-line);
       box-shadow: 0 3px 18px rgba(20, 32, 58, 0.025);
     }
-    .topbar:not(.in-work) .topbar-left { gap: 0; }
-    .topbar:not(.in-work) .brand-title { position: relative; gap: 11px; padding: 0; font-size: 15px; font-weight: 760; letter-spacing: -0.045em; }
-    .topbar:not(.in-work) .brand-title::before {
-      content: "P"; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center;
-      border-radius: 11px; color: #fff; font-size: 17px; font-weight: 850; letter-spacing: -0.06em;
+    .topbar:not(.in-work) .topbar-left { gap: 0; overflow: visible; }
+    .topbar:not(.in-work) .brand-title { position: relative; gap: 11px; padding: 0; min-width: 0; font-size: 15px; font-weight: 760; letter-spacing: -0.045em; }
+    .topbar:not(.in-work) .brand-title > span { overflow: hidden; text-overflow: ellipsis; }
+    .topbar:not(.in-work) .brand-p-btn {
+      width: 34px; height: 34px; border-radius: 11px; color: #fff; flex-shrink: 0;
+      font-size: 17px; font-weight: 850; letter-spacing: -0.06em;
       background: linear-gradient(145deg, var(--accent), var(--accent-hover));
       box-shadow: 0 5px 12px var(--accent-ring);
+      transition: transform .16s ease, box-shadow .16s ease, filter .16s ease;
+    }
+    .topbar:not(.in-work) .brand-p-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+    .topbar:not(.in-work) .brand-p-btn:active { transform: scale(0.94); }
+    .topbar:not(.in-work) .brand-p-btn.is-open { box-shadow: 0 0 0 3px var(--accent-ring), 0 6px 14px var(--accent-ring); }
+
+    /* Quick Shortcuts Vertical Dock */
+    .quick-dock {
+      position: fixed; z-index: 105;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 7px;
+      max-height: calc(100dvh - 82px); overflow-y: auto; scrollbar-width: none;
+      padding: 4px 180px 14px 8px; margin: -4px 0 0 -8px; pointer-events: none;
+    }
+    .quick-dock::-webkit-scrollbar { display: none; }
+    .qd-item {
+      position: relative; pointer-events: auto;
+      width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
+      background: var(--home-panel); border: 1px solid var(--border); color: var(--text-main);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.11);
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      animation: qdDrop 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      animation-delay: calc(var(--i, 0) * 34ms);
+      transition: transform .15s ease, border-color .15s ease, background .15s ease, color .15s ease;
+    }
+    .quick-dock.no-anim .qd-item { animation: none; }
+    [data-theme="dark"] .qd-item { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.38); }
+    .qd-item:hover { border-color: var(--accent-border); transform: translateY(-1px) scale(1.05); }
+    .qd-item:active, .qd-item.is-pressing { transform: scale(0.92); }
+    .qd-item img { width: 100%; height: 100%; border-radius: 11px; object-fit: cover; display: block; pointer-events: none; }
+    .qd-fallback { font-size: 13.5px; font-weight: 760; color: var(--text-main); line-height: 1; pointer-events: none; }
+    .qd-item.qd-add { border: 1px solid var(--border); color: var(--text-muted); }
+    .qd-item.qd-add:hover { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+    .qd-tip {
+      position: absolute; left: calc(100% + 9px); top: 50%;
+      transform: translateY(-50%) translateX(-4px);
+      padding: 4px 9px; border-radius: 7px;
+      background: var(--text-main); color: var(--bg-app);
+      font-size: 11.5px; font-weight: 600; white-space: nowrap; max-width: 155px;
+      overflow: hidden; text-overflow: ellipsis;
+      box-shadow: var(--shadow-sm); pointer-events: none; opacity: 0;
+      transition: opacity .14s ease, transform .14s ease;
+    }
+    @media (hover: hover) {
+      .qd-item:hover .qd-tip, .qd-item:focus-visible .qd-tip { opacity: 1; transform: translateY(-50%) translateX(0); }
+    }
+    @keyframes qdDrop {
+      from { opacity: 0; transform: translateY(-10px) scale(0.84); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .topbar:not(.in-work) .topbar-right { gap: 8px; }
     .topbar:not(.in-work) #btnTopMenu {
@@ -1007,7 +1056,9 @@
 
       .topbar:not(.in-work) { height: 56px; min-height: 56px; padding: 0 16px; }
       .topbar:not(.in-work) .brand-title { font-size: 13.5px; gap: 9px; }
-      .topbar:not(.in-work) .brand-title::before { width: 31px; height: 31px; border-radius: 10px; }
+      .topbar:not(.in-work) .brand-p-btn { width: 31px; height: 31px; border-radius: 10px; font-size: 15.5px; }
+      .qd-item { width: 35px; height: 35px; border-radius: 11px; }
+      .qd-item img { border-radius: 10px; }
       .topbar:not(.in-work) #btnTopMenu { width: 35px; height: 35px; }
       .topbar:not(.in-work) .home-banner-btn { width: 32px; height: 32px; border-radius: 8px; }
 
@@ -1088,7 +1139,7 @@
     <div class="topbar-left">
       <button class="btn btn-ghost btn-icon" id="btnToggleSidebar" title="사이드바 접기/열기" aria-label="사이드바 토글"></button>
       <button class="btn btn-ghost btn-icon" id="btnGoHome" title="작품 홈 갤러리로 이동" aria-label="홈"></button>
-      <span class="brand-title hidden" id="homeBrandTitle">프롬프트 아카이브 스튜디오</span>
+      <span class="brand-title hidden" id="homeBrandTitle"><button type="button" class="brand-p-btn" id="btnQuickDock" title="자주 가는 사이트 바로가기" aria-label="바로가기 열기/닫기" aria-expanded="false">P</button><span>프롬프트 아카이브 스튜디오</span></span>
       <div class="dropdown-wrap" id="wrapWorkMenu"><button class="btn" id="btnWorkMenu" title="작품 전환 및 관리"></button></div>
       <div class="dropdown-wrap" id="wrapBranchMenu"><button class="btn" id="btnBranchMenu" title="플랫폼 버전 분기 전환 및 관리"></button></div>
       <button class="btn btn-ghost" id="btnHistory" title="GitHub 커밋 및 로컬 스냅샷 비교"></button>
@@ -1137,6 +1188,7 @@
   </footer>
 </div>
 
+<div id="quickDockRoot"></div>
 <div id="dropdownRoot"></div>
 <div id="tokenPopoverRoot"></div>
 
@@ -1662,6 +1714,10 @@
     bannerHtml: localStorage.getItem('ps_banner_html') || '',
     bannerDirty: localStorage.getItem('ps_banner_dirty') === '1',
     bannerRemoteSha: localStorage.getItem('ps_banner_sha') || '',
+    quickLinks: readJsonLS('ps_quick_links', []),
+    quickLinksDirty: localStorage.getItem('ps_quick_links_dirty') === '1',
+    quickLinksRemoteSha: localStorage.getItem('ps_quick_links_sha') || '',
+    quickDockOpen: false,
     config: { owner: '', repo: '', branch: 'main', token: '', rememberPass: true },
     masterPass: '',
     theme: localStorage.getItem('ps_theme') || 'light',
@@ -1797,6 +1853,34 @@
     localStorage.setItem('ps_banner_dirty', state.bannerDirty ? '1' : '0');
     localStorage.setItem('ps_banner_sha', state.bannerRemoteSha || '');
   };
+  const persistQuickLinks = () => {
+    localStorage.setItem('ps_quick_links', JSON.stringify(state.quickLinks));
+    localStorage.setItem('ps_quick_links_dirty', state.quickLinksDirty ? '1' : '0');
+    localStorage.setItem('ps_quick_links_sha', state.quickLinksRemoteSha || '');
+  };
+  function normalizeShortcutUrl(raw = '') {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const withProto = /^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`;
+    try {
+      const u = new URL(withProto);
+      return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : '';
+    } catch { return ''; }
+  }
+  function getShortcutHost(url = '') {
+    try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+  }
+  function getShortcutIconHtml(link) {
+    const custom = String(link.icon || '').trim();
+    const fallbackChar = escHtml((link.title || getShortcutHost(link.url) || '?').trim().charAt(0).toUpperCase());
+    const isUrlIcon = /^(https?:\/\/|data:image\/)/i.test(custom);
+    if (custom && !isUrlIcon) return `<span class="qd-fallback">${escHtml(custom.slice(0, 2))}</span>`;
+    const host = getShortcutHost(link.url);
+    const src = isUrlIcon ? custom : (host ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=128` : '');
+    return src
+      ? `<img src="${escHtml(src)}" alt="" loading="lazy" /><span class="qd-fallback hidden">${fallbackChar}</span>`
+      : `<span class="qd-fallback">${fallbackChar}</span>`;
+  }
   const BANNER_SAMPLE_HTML = `<style>
   .box {
     display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
@@ -2103,7 +2187,7 @@
     state.activeWorkId = workId;
     state.viewMode = mode;
     if (!isMobile()) state.sidebarCollapsed = false;
-    closeDropdown(); closeTokenPopover();
+    closeDropdown(); closeTokenPopover(); closeQuickDock();
     renderAll();
   }
 
@@ -2356,7 +2440,7 @@
 
   const getSyncDotClass = () => {
     if (state.isSyncing) return 'syncing';
-    const anyDirty = state.deletedQueue.length > 0 || state.bannerDirty || (isHome() ? state.works.some(w => w.dirty) : !!getActiveWork()?.dirty);
+    const anyDirty = state.deletedQueue.length > 0 || state.bannerDirty || state.quickLinksDirty || (isHome() ? state.works.some(w => w.dirty) : !!getActiveWork()?.dirty);
     return anyDirty ? 'dirty' : (isGhReady() ? 'connected' : '');
   };
 
@@ -2375,6 +2459,7 @@
     $('btnTopBanner').classList.toggle('hidden', !home);
     $('btnTopBanner').classList.toggle('has-banner', !!state.bannerHtml.trim());
     $('btnTopNewWork').classList.toggle('hidden', !home);
+    if (!home) closeQuickDock();
     updateTopbarStatusDot();
     if (home) return;
 
@@ -4321,17 +4406,19 @@
 
   function openSimpleFormModal(title, fields, onSubmit) {
     $('formModalTitle').textContent = title;
-    $('formModalBody').innerHTML = fields.map(f => f.type === 'checkbox'
-      ? `<label class="form-check"><input type="checkbox" id="fm_${f.id}" ${f.checked ? 'checked' : ''} /><span>${escHtml(f.label)}</span></label>`
-      : `<div class="form-row"><label>${escHtml(f.label)}</label>${
-          f.type === 'select'
-            ? `<select class="form-select" id="fm_${f.id}">${f.options.map(o => `<option value="${o.value}" ${o.value === f.value ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('')}</select>`
-            : `<input class="form-input" id="fm_${f.id}" value="${escHtml(f.value || '')}" placeholder="${escHtml(f.placeholder || '')}" />`
-        }</div>`
+    $('formModalBody').innerHTML = fields.map(f => f.type === 'note'
+      ? `<div style="font-size:11.5px;color:var(--text-faint);line-height:1.5;">${escHtml(f.label)}</div>`
+      : f.type === 'checkbox'
+        ? `<label class="form-check"><input type="checkbox" id="fm_${f.id}" ${f.checked ? 'checked' : ''} /><span>${escHtml(f.label)}</span></label>`
+        : `<div class="form-row"><label>${escHtml(f.label)}</label>${
+            f.type === 'select'
+              ? `<select class="form-select" id="fm_${f.id}">${f.options.map(o => `<option value="${o.value}" ${o.value === f.value ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('')}</select>`
+              : `<input class="form-input" id="fm_${f.id}" value="${escHtml(f.value || '')}" placeholder="${escHtml(f.placeholder || '')}" />`
+          }</div>`
     ).join('');
     toggleModal('modalForm', true);
     $('formModalSubmit').onclick = () => {
-      const vals = Object.fromEntries(fields.map(f => {
+      const vals = Object.fromEntries(fields.filter(f => f.type !== 'note').map(f => {
         const el = $(`fm_${f.id}`);
         return [f.id, f.type === 'checkbox' ? el.checked : el.value];
       }));
@@ -4448,6 +4535,224 @@
     return '';
   }
 
+  /* ================= QUICK SHORTCUTS DOCK & SYNC ================= */
+  async function pushQuickLinksToGitHub() {
+    if (!state.quickLinks.length) {
+      await ghDeleteFile('site/links.json', 'Clear quick links');
+      state.quickLinksRemoteSha = '';
+      state.quickLinksDirty = false;
+      persistQuickLinks();
+      return;
+    }
+    const res = await ghPutFile(
+      'site/links.json',
+      utf8ToB64(JSON.stringify(state.quickLinks, null, 2)),
+      `Update quick links (${new Date().toLocaleString('ko-KR')})`
+    );
+    state.quickLinksRemoteSha = res?.content?.sha || '';
+    state.quickLinksDirty = false;
+    persistQuickLinks();
+  }
+
+  function applyRemoteQuickLinks(linksFile, remoteValid) {
+    if (linksFile === undefined || state.quickLinksDirty) return '';
+    if (linksFile && linksFile.content !== undefined) {
+      if (state.quickLinksRemoteSha && linksFile.sha && state.quickLinksRemoteSha === linksFile.sha) return '';
+      let remoteList;
+      try { remoteList = JSON.parse(b64ToUtf8(linksFile.content)); } catch { return ''; }
+      if (!Array.isArray(remoteList)) return '';
+      const sanitized = remoteList
+        .filter(x => x && typeof x.url === 'string' && normalizeShortcutUrl(x.url))
+        .map(x => ({
+          id: String(x.id || uid('lnk')),
+          title: String(x.title || getShortcutHost(x.url) || '바로가기'),
+          url: normalizeShortcutUrl(x.url),
+          ...(x.icon ? { icon: String(x.icon) } : {})
+        }));
+      const changed = JSON.stringify(sanitized) !== JSON.stringify(state.quickLinks);
+      state.quickLinks = sanitized;
+      state.quickLinksRemoteSha = linksFile.sha || '';
+      state.quickLinksDirty = false;
+      persistQuickLinks();
+      return changed ? 'updated' : '';
+    }
+    if (linksFile === null && remoteValid && state.quickLinks.length) {
+      state.quickLinks = [];
+      state.quickLinksRemoteSha = '';
+      persistQuickLinks();
+      return 'cleared';
+    }
+    return '';
+  }
+
+  async function saveQuickLinks(localMsg) {
+    state.quickLinksDirty = true;
+    persistQuickLinks();
+    updateTopbarStatusDot();
+    if (state.quickDockOpen) renderQuickDock(false);
+    if (isGhReady() && navigator.onLine) {
+      await runSync(async () => {
+        await pushQuickLinksToGitHub();
+        toast(`${localMsg} (GitHub 반영)`);
+      }, {
+        busyMsg: `${localMsg} (동기화 후 반영해 주세요)`,
+        onError: (e) => toast(`${localMsg} (GitHub 반영 실패: ${e.message})`)
+      });
+    } else {
+      toast(localMsg);
+    }
+  }
+
+  function closeQuickDock() {
+    if (!state.quickDockOpen && !$('quickDockRoot').innerHTML) return;
+    state.quickDockOpen = false;
+    $('quickDockRoot').innerHTML = '';
+    const btn = $('btnQuickDock');
+    if (btn) { btn.classList.remove('is-open'); btn.setAttribute('aria-expanded', 'false'); }
+  }
+
+  function openQuickLinkModal(editItem = null) {
+    openSimpleFormModal(editItem ? '바로가기 수정' : '바로가기 추가', [
+      { id: 'title', label: '사이트 이름', value: editItem?.title || '', placeholder: '예: 리루챗, 픽스AI (비우면 도메인 사용)' },
+      { id: 'url', label: '사이트 주소 (URL)', value: editItem?.url || '', placeholder: 'https://...' },
+      { id: 'icon', label: '아이콘 (선택 · 이미지 URL 또는 1글자, 비우면 파비콘 자동)', value: editItem?.icon || '', placeholder: '비워두면 사이트 파비콘 자동 적용' },
+      { id: 'hint', type: 'note', label: isGhReady()
+        ? `GitHub(${state.config.repo}/site/links.json)에 자동 연동됩니다. 아이콘을 우클릭하거나 꾹 누르면 수정·순서 변경·삭제할 수 있습니다.`
+        : '아이콘을 우클릭하거나 꾹 누르면 수정·순서 변경·삭제할 수 있습니다.' }
+    ], async ({ title, url, icon }) => {
+      const cleanUrl = normalizeShortcutUrl(url);
+      if (!cleanUrl) return toast('올바른 사이트 주소(URL)를 입력해 주세요.');
+      const cleanTitle = title.trim() || getShortcutHost(cleanUrl) || '바로가기';
+      const cleanIcon = icon.trim();
+      if (editItem) {
+        editItem.title = cleanTitle;
+        editItem.url = cleanUrl;
+        if (cleanIcon) editItem.icon = cleanIcon; else delete editItem.icon;
+        await saveQuickLinks(`'${cleanTitle}' 바로가기를 수정했습니다.`);
+      } else {
+        state.quickLinks.push({ id: uid('lnk'), title: cleanTitle, url: cleanUrl, ...(cleanIcon ? { icon: cleanIcon } : {}) });
+        await saveQuickLinks(`'${cleanTitle}' 바로가기를 추가했습니다.`);
+      }
+    });
+  }
+
+  function openQuickLinkMenu(anchor, link) {
+    const idx = state.quickLinks.findIndex(x => x.id === link.id);
+    if (idx < 0) return;
+    const host = getShortcutHost(link.url);
+    const menu = showDropdown(anchor, `
+      <div class="dd-label" style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--text-secondary);">${escHtml(link.title)}${host ? `<div style="font-size:10px;font-weight:400;color:var(--text-faint);margin-top:1px;overflow:hidden;text-overflow:ellipsis;">${escHtml(host)}</div>` : ''}</div>
+      <div class="dd-sep"></div>
+      <button class="dd-item" id="qlOpen"><span>새 탭으로 열기</span>${ICONS.external}</button>
+      <button class="dd-item" id="qlEdit"><span>수정</span>${ICONS.edit}</button>
+      ${idx > 0 ? `<button class="dd-item" id="qlUp"><span>위로 이동</span>${ICONS.arrowUp}</button>` : ''}
+      ${idx < state.quickLinks.length - 1 ? `<button class="dd-item" id="qlDown"><span>아래로 이동</span>${ICONS.arrowDown}</button>` : ''}
+      <div class="dd-sep"></div>
+      <button class="dd-item" id="qlDel" style="color:var(--danger);"><span>삭제</span>${ICONS.trash}</button>`);
+
+    menu.querySelector('#qlOpen').onclick = () => {
+      closeDropdown(); closeQuickDock();
+      window.open(link.url, '_blank', 'noopener,noreferrer');
+    };
+    menu.querySelector('#qlEdit').onclick = () => { closeDropdown(); openQuickLinkModal(link); };
+    const shift = (d) => async () => {
+      closeDropdown();
+      shiftArray(state.quickLinks, idx, d);
+      await saveQuickLinks('바로가기 순서를 변경했습니다.');
+    };
+    if (menu.querySelector('#qlUp')) menu.querySelector('#qlUp').onclick = shift(-1);
+    if (menu.querySelector('#qlDown')) menu.querySelector('#qlDown').onclick = shift(1);
+    menu.querySelector('#qlDel').onclick = async () => {
+      closeDropdown();
+      if (!confirm(`'${link.title}' 바로가기를 삭제할까요?`)) return;
+      state.quickLinks = state.quickLinks.filter(x => x.id !== link.id);
+      await saveQuickLinks('바로가기를 삭제했습니다.');
+    };
+  }
+
+  function renderQuickDock(animate = true) {
+    const btn = $('btnQuickDock');
+    if (!btn || !isHome()) return closeQuickDock();
+    state.quickDockOpen = true;
+    btn.classList.add('is-open');
+    btn.setAttribute('aria-expanded', 'true');
+
+    const r = btn.getBoundingClientRect();
+    const itemW = window.innerWidth <= 680 ? 35 : 38;
+    const left = Math.max(8, Math.round(r.left + (r.width - itemW) / 2));
+    const top = Math.round(r.bottom + 8);
+
+    const root = $('quickDockRoot');
+    root.innerHTML = `
+      <div class="quick-dock ${animate ? '' : 'no-anim'}" id="quickDock" style="left:${left}px;top:${top}px;">
+        ${state.quickLinks.map((lnk, i) => `
+          <button type="button" class="qd-item" style="--i:${i};" data-qid="${escHtml(lnk.id)}" aria-label="${escHtml(lnk.title)}">
+            ${getShortcutIconHtml(lnk)}
+            <span class="qd-tip">${escHtml(lnk.title)}</span>
+          </button>`).join('')}
+        <button type="button" class="qd-item qd-add" id="btnQuickAdd" style="--i:${state.quickLinks.length};" aria-label="바로가기 추가">
+          ${ICONS.plus}
+          <span class="qd-tip">바로가기 추가</span>
+        </button>
+      </div>`;
+
+    const dock = $('quickDock');
+    dock.querySelectorAll('.qd-item img').forEach(img => {
+      img.onerror = () => { img.classList.add('hidden'); img.nextElementSibling?.classList.remove('hidden'); };
+    });
+
+    let pressTimer = null, pressingEl = null, sx = 0, sy = 0, suppressClickUntil = 0;
+    const cancelPress = () => {
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+      if (pressingEl) { pressingEl.classList.remove('is-pressing'); pressingEl = null; }
+    };
+
+    dock.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      const el = e.target.closest('[data-qid]');
+      if (!el) return;
+      cancelPress();
+      pressingEl = el; sx = e.clientX; sy = e.clientY;
+      el.classList.add('is-pressing');
+      pressTimer = setTimeout(() => {
+        pressTimer = null;
+        suppressClickUntil = Date.now() + 420;
+        const link = state.quickLinks.find(x => x.id === el.dataset.qid);
+        el.classList.remove('is-pressing');
+        pressingEl = null;
+        navigator.vibrate?.(12);
+        if (link) openQuickLinkMenu(el, link);
+      }, 450);
+    });
+    dock.addEventListener('pointermove', (e) => {
+      if (pressTimer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancelPress();
+    });
+    dock.addEventListener('pointerup', cancelPress);
+    dock.addEventListener('pointercancel', cancelPress);
+    dock.addEventListener('pointerleave', cancelPress);
+    dock.addEventListener('contextmenu', (e) => {
+      const el = e.target.closest('[data-qid]');
+      if (!el) return;
+      e.preventDefault();
+      e.stopPropagation();
+      cancelPress();
+      const link = state.quickLinks.find(x => x.id === el.dataset.qid);
+      if (link) openQuickLinkMenu(el, link);
+    });
+    dock.onclick = (e) => {
+      if (Date.now() < suppressClickUntil) { e.stopPropagation(); return; }
+      if (e.target.closest('#btnQuickAdd')) { e.stopPropagation(); closeDropdown(); return openQuickLinkModal(); }
+      const el = e.target.closest('[data-qid]');
+      if (!el) return;
+      e.stopPropagation();
+      const link = state.quickLinks.find(x => x.id === el.dataset.qid);
+      if (link) {
+        closeDropdown(); closeQuickDock();
+        window.open(link.url, '_blank', 'noopener,noreferrer');
+      }
+    };
+  }
+
   function openBannerModal() {
     const ta = $('bannerCodeInput'), shell = $('bannerPreviewShell');
     ta.value = state.bannerHtml || '';
@@ -4514,9 +4819,10 @@
 
   async function pullAllFromGitHub({ auto = false } = {}) {
     const branch = ghBranch();
-    const [list, bannerFile] = await Promise.all([
+    const [list, bannerFile, linksFile] = await Promise.all([
       ghGetFile('works', branch),
-      ghGetFile('site/banner.html', branch).catch(() => undefined)
+      ghGetFile('site/banner.html', branch).catch(() => undefined),
+      ghGetFile('site/links.json', branch).catch(() => undefined)
     ]);
     let remoteFiles = [], remoteValid = false;
     if (Array.isArray(list)) {
@@ -4529,11 +4835,16 @@
         return;
       }
       const bEarly = applyRemoteBanner(bannerFile, true);
+      const lEarly = applyRemoteQuickLinks(linksFile, true);
       if (!state.works.some(w => !w.dirty)) {
-        if (bEarly) {
+        if (bEarly || lEarly) {
           renderTopbar();
           if (isHome()) renderMain();
-          toast(auto ? `자동 동기화 · 배너 ${bEarly === 'cleared' ? '삭제 반영' : '불러옴'}` : `배너 ${bEarly === 'cleared' ? '삭제를 반영했습니다.' : '동기화 완료!'}`);
+          if (state.quickDockOpen && lEarly) renderQuickDock(false);
+          const ep = [];
+          if (bEarly) ep.push(`배너 ${bEarly === 'cleared' ? '삭제 반영' : '업데이트'}`);
+          if (lEarly) ep.push(`바로가기 ${lEarly === 'cleared' ? '삭제 반영' : '업데이트'}`);
+          toast(auto ? `자동 동기화 · ${ep.join(' · ')}` : `동기화 완료 · ${ep.join(' · ')}`);
         } else if (!auto) {
           toast('원격 레포에 works/ 폴더가 아직 없습니다.');
         }
@@ -4545,6 +4856,7 @@
     }
 
     const bannerChange = applyRemoteBanner(bannerFile, remoteValid);
+    const linksChange = applyRemoteQuickLinks(linksFile, remoteValid);
 
     const remoteIdSet = new Set(remoteFiles.map(f => f.name.replace(/\.json$/, '')));
     const localById = new Map(state.works.map(w => [w.id, w]));
@@ -4659,10 +4971,11 @@
       if (!isHome() && (activeWorkRemoved || !state.activeWorkId)) state.viewMode = 'home';
     }
 
-    const totalChanged = added + updated + removed + (bannerChange ? 1 : 0);
+    const totalChanged = added + updated + removed + (bannerChange ? 1 : 0) + (linksChange ? 1 : 0);
     if (totalChanged > 0 || prevDelLen !== state.deletedQueue.length) {
       if (isHome() || activeWorkRemoved || activeWorkChanged) renderAll();
       else { renderTopbar(); renderSidebar(); renderStatusbar(); }
+      if (state.quickDockOpen && linksChange) renderQuickDock(false);
     } else {
       updateTopbarStatusDot();
     }
@@ -4672,6 +4985,8 @@
     if (removed) parts.push(`원격 삭제 반영 ${removed}건`);
     if (bannerChange === 'updated') parts.push('배너 업데이트');
     else if (bannerChange === 'cleared') parts.push('배너 삭제 반영');
+    if (linksChange === 'updated') parts.push('바로가기 업데이트');
+    else if (linksChange === 'cleared') parts.push('바로가기 삭제 반영');
     if (skippedDirty && (!auto || totalChanged > 0)) parts.push(`수정중 ${skippedDirty}건 보호`);
     if (skippedLocked) parts.push(`암호화 ${skippedLocked}건 생략`);
 
@@ -4762,7 +5077,13 @@
     $('sidebarBackdrop').onclick = () => { state.sidebarCollapsed = true; renderSidebar(); };
     $('btnWorkMenu').onclick = (e) => { e.stopPropagation(); toggleDropdown(e.currentTarget, openWorkMenu); };
     $('btnBranchMenu').onclick = (e) => { e.stopPropagation(); toggleDropdown(e.currentTarget, openBranchMenu); };
-    $('btnTopBanner').onclick = openBannerModal;
+    $('btnQuickDock').onclick = (e) => {
+      e.stopPropagation();
+      closeDropdown();
+      if (state.quickDockOpen) closeQuickDock();
+      else renderQuickDock(true);
+    };
+    $('btnTopBanner').onclick = () => { closeQuickDock(); openBannerModal(); };
     $('btnSaveBanner').onclick = async () => {
       const nextHtml = $('bannerCodeInput').value;
       const changed = nextHtml !== state.bannerHtml;
@@ -4787,7 +5108,7 @@
       }
     };
     $('btnTopNewWork').onclick = createAndOpenNewWork;
-    $('btnTopMenu').onclick = (e) => { e.stopPropagation(); toggleDropdown(e.currentTarget, openTopMenu); };
+    $('btnTopMenu').onclick = (e) => { e.stopPropagation(); closeQuickDock(); toggleDropdown(e.currentTarget, openTopMenu); };
     $('btnHistory').onclick = () => {
       if ($('modalHistory').classList.contains('open')) toggleModal('modalHistory', false);
       else openHistoryModal();
@@ -4825,16 +5146,19 @@
     $('btnPushAll').onclick = () => {
       const dirtyWorks = state.works.filter(w => w.dirty);
       const pushBanner = state.bannerDirty;
-      if (!dirtyWorks.length && !state.deletedQueue.length && !pushBanner) return toast('변경된 항목이 없습니다.');
+      const pushLinks = state.quickLinksDirty;
+      if (!dirtyWorks.length && !state.deletedQueue.length && !pushBanner && !pushLinks) return toast('변경된 항목이 없습니다.');
       runSync(async () => {
         toast('변경된 항목 GitHub 반영 중...');
         for (const w of dirtyWorks) await pushWorkToGitHub(w, { skipRender: true });
         const delCnt = await flushDeletedToGitHub();
         if (pushBanner) await pushBannerToGitHub();
+        if (pushLinks) await pushQuickLinksToGitHub();
         const parts = [];
         if (dirtyWorks.length) parts.push(`수정된 ${dirtyWorks.length}개 업로드`);
         if (delCnt) parts.push(`원격 삭제 ${delCnt}건`);
         if (pushBanner) parts.push('배너 반영');
+        if (pushLinks) parts.push('바로가기 반영');
         toast(parts.length ? `${parts.join(' · ')} 완료!` : '동기화 완료!');
       }, {
         btn: $('btnPushAll'),
@@ -4934,7 +5258,9 @@
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.dropdown-menu')) closeDropdown();
       if (!e.target.closest('#tokenPopoverRoot') && !e.target.closest('#statusbar')) closeTokenPopover();
+      if (state.quickDockOpen && !e.target.closest('.qd-item') && !e.target.closest('#btnQuickDock') && !e.target.closest('.dropdown-menu') && !e.target.closest('.modal-backdrop')) closeQuickDock();
     });
+    window.addEventListener('resize', () => { if (state.quickDockOpen) renderQuickDock(false); });
     document.addEventListener('keydown', async (e) => {
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
@@ -4951,7 +5277,7 @@
         if (w) { await idb('works', 'put', w); await saveLocalSnapshot(w, '로컬 스냅샷 저장 (Ctrl+S)'); toast('로컬 스냅샷이 저장되었습니다.'); }
       } else if (e.key === 'Escape') {
         if (state.viewMode === 'editor' && state.showEditorFind && editorFindCtrl) editorFindCtrl.close();
-        closeDropdown(); closeTokenPopover();
+        closeDropdown(); closeTokenPopover(); closeQuickDock();
         document.querySelectorAll('.modal-backdrop.open').forEach(m => toggleModal(m.id, false));
       }
     });
