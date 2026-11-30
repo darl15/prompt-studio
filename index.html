@@ -1,3 +1,26 @@
+<!--
+=== FILE MAP (~5,400 lines) ===
+[HTML]
+- Layout: Topbar, Sidebar, Main Workspace (Home / CharInfo / Editor / Cards)
+- Modals: Settings, History & Diff, Generic Prompt/Folder, Home Banner, Cross-Work Import
+
+[CSS]
+- Core: Layout, Buttons, Workspace, Sidebar(+DnD, Search), Main Content
+- Home: Gallery Grid/Cards, Badges, Vertical(1:1.6), Stealth Mode, Banner, Shortcuts Dock
+- Workspace: Lorebook Keyword Bar, Find & Replace, Editor & Split Preview, CodeMirror, CharInfo, Card Views & Markdown
+- UI/Etc: Token Mini-Bar & Popover, Dropdowns/Accent, Modals, History & Diff, Toast, Responsive
+
+[JS ANCHORS] (Ctrl+F exact match)
+- COMPACT SVG ICONS & CONSTANTS / HELPERS
+- UNIFIED INDEXEDDB STORAGE / WEB CRYPTO & GITHUB API
+- DEFAULT & CUSTOM TEMPLATES / STATE & ACCESSORS
+- THEME & ACCENT CUSTOMIZER / CODEMIRROR MODE & CARD MARKDOWN RENDERER
+- ASSET IMAGE HANDLING / RENDER TOPBAR & SIDEBAR / MAIN VIEWS
+- HOME GALLERY VIEW / CHARACTER INFO VIEW / Card View / Single Item Editor + Split Preview
+- TOKEN MINI-BAR STATUSBAR & POPOVER / DRAG & DROP + ORDERING LOGIC
+- DROPDOWNS & MODALS / EXPORT & TEXT SERIALIZER / GITHUB SYNC & HISTORY DIFF
+- QUICK SHORTCUTS DOCK & SYNC / RENDER ALL & GLOBAL EVENTS / BOOTSTRAP
+-->
 <!DOCTYPE html>
 <html lang="ko" data-theme="light">
 <head>
@@ -19,6 +42,7 @@
 
   <style>
     :root {
+      color-scheme: light;
       --bg-app: #ffffff;
       --bg-sidebar: #f7f8fa;
       --bg-subtle: #f3f4f6;
@@ -60,6 +84,7 @@
     }
 
     [data-theme="dark"] {
+      color-scheme: dark;
       --bg-app: #131518;
       --bg-sidebar: #1a1d21;
       --bg-subtle: #20242a;
@@ -807,6 +832,15 @@
     .CodeMirror.cm-code-mode { font-family: var(--font-mono); font-size: 13.5px; line-height: 1.6; }
     .CodeMirror-gutters { background: var(--bg-app); border-right: 1px solid var(--border); }
     .CodeMirror-linenumber { color: var(--text-faint); font-family: var(--font-mono); font-size: 12px; padding: 0 8px 0 6px; }
+    .CodeMirror-gutter-wrapper,
+    .CodeMirror-linenumber {
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+    }
+    .CodeMirror-linenumber[data-ln]::before {
+      content: attr(data-ln);
+    }
     .CodeMirror-lines { padding: 14px 0 60px; }
     .CodeMirror pre.CodeMirror-line, .CodeMirror pre.CodeMirror-line-like { padding: 0 18px; }
     .CodeMirror-cursor { border-left: 2px solid var(--accent); }
@@ -1053,6 +1087,46 @@
     .diff-del { background: var(--diff-del-bg); color: var(--diff-del-text); display: block; padding: 1px 10px; }
     .diff-same { color: var(--text-muted); display: block; padding: 1px 10px; }
 
+    /* Cross-Work / Branch Import Modal */
+    .import-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .import-tree {
+      border: 1px solid var(--border); border-radius: 8px; background: var(--bg-sidebar);
+      max-height: 290px; overflow-y: auto; padding: 6px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .import-folder {
+      border: 1px solid var(--border); border-radius: 7px; background: var(--bg-app); overflow: hidden;
+    }
+    .import-folder-row {
+      display: flex; align-items: center; gap: 7px; padding: 7px 9px;
+      background: var(--bg-app); font-size: 13px; font-weight: 600; color: var(--text-main);
+      user-select: none; cursor: pointer;
+    }
+    .import-folder-row:hover { background: var(--bg-hover); }
+    .import-folder-row input[type="checkbox"],
+    .import-item-row input[type="checkbox"] {
+      width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0;
+    }
+    .import-chev {
+      width: 20px; height: 20px; border-radius: 4px; color: var(--text-faint); flex-shrink: 0;
+    }
+    .import-chev:hover { background: var(--bg-subtle); color: var(--text-main); }
+    .import-fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .import-badge {
+      font-size: 10.5px; font-weight: 500; padding: 1px 6px; border-radius: 4px;
+      background: var(--bg-subtle); color: var(--text-muted); flex-shrink: 0;
+    }
+    .import-items { border-top: 1px solid var(--border); background: var(--bg-sidebar); padding: 3px 0; }
+    .import-item-row {
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 32px;
+      font-size: 12.5px; color: var(--text-secondary); cursor: pointer; user-select: none;
+    }
+    .import-item-row:hover { background: var(--bg-hover); color: var(--text-main); }
+    .import-ititle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .import-imeta { font-size: 11px; color: var(--text-faint); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .import-empty { padding: 24px 12px; text-align: center; font-size: 12.5px; color: var(--text-faint); }
+    .import-summary { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
     /* Toast */
     .toast-wrap {
       position: fixed; bottom: 44px; right: 14px; z-index: 300;
@@ -1080,6 +1154,7 @@
       .split-resizer:hover, .editor-stage.is-resizing .split-resizer { padding: 2.5px 0; }
       .preview-pane { width: 100%; min-width: 0; max-width: 100%; height: var(--preview-h, 45%); min-height: 140px; max-height: 75%; }
       .history-layout { grid-template-columns: 1fr; }
+      .import-grid { grid-template-columns: 1fr; }
       .home-wrap { padding-left: 24px; padding-right: 24px; }
       .home-filter-row { flex-wrap: wrap; }
       .home-search-wrap { flex-basis: 100%; }
@@ -1218,7 +1293,10 @@
         <button type="button" class="tree-mini-btn" id="btnQuickCharInfo" title="캐릭터 정보·태그·썸네일 편집"></button>
       </div>
       <div class="sidebar-actions">
-        <button class="btn btn-ghost btn-sm" id="btnAddFolder" type="button" style="padding:0 6px;"></button>
+        <div style="display:flex;align-items:center;gap:2px;min-width:0;">
+          <button class="btn btn-ghost btn-sm" id="btnAddFolder" type="button" title="새 폴더 추가" style="padding:0 6px;"></button>
+          <button class="btn btn-ghost btn-sm" id="btnImportFrom" type="button" title="다른 작품/분기에서 폴더·항목 가져오기" style="padding:0 6px;"></button>
+        </div>
         <div style="display:flex;align-items:center;gap:2px;">
           <button class="btn btn-ghost btn-sm" id="btnExportCsv" type="button" title="로어북 CSV 내보내기" style="padding:0 6px;"></button>
           <button class="btn btn-ghost btn-sm" id="btnExportTxt" type="button" title="작품 전체 TXT 내보내기" style="padding:0 6px;"></button>
@@ -1341,6 +1419,53 @@
   </div>
 </div>
 
+<!-- Cross-Work / Branch Import Modal -->
+<div class="modal-backdrop" id="modalImport">
+  <div class="modal" style="max-width:580px;">
+    <div class="modal-head">
+      <span>다른 작품/분기에서 가져오기</span>
+      <button class="tree-mini-btn" data-close-modal="modalImport" id="closeImportIcon" aria-label="닫기"></button>
+    </div>
+    <div class="modal-body">
+      <div class="import-grid">
+        <div class="form-row">
+          <label for="impSourceWork">원본 작품</label>
+          <select class="form-select" id="impSourceWork"></select>
+        </div>
+        <div class="form-row">
+          <label for="impSourceBranch">원본 분기</label>
+          <select class="form-select" id="impSourceBranch"></select>
+        </div>
+      </div>
+      <div class="banner-stealth-note hidden" id="impEncWarn">
+        선택한 원본은 암호화 작품입니다. 현재 작품(평문 저장)으로 가져오면 GitHub에 평문으로 저장될 수 있습니다.
+      </div>
+      <div class="form-row">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <label for="impFilterInput">가져올 폴더 · 항목 선택</label>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button type="button" class="btn btn-ghost btn-xs" id="btnImpSelectAll">전체 선택</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnImpClearAll">선택 해제</button>
+          </div>
+        </div>
+        <input type="text" class="form-input" id="impFilterInput" placeholder="폴더명, 항목 제목, 키워드로 필터..." style="height:31px;font-size:12.5px;" />
+        <div class="import-tree" id="impTreeList"></div>
+      </div>
+      <div class="form-row">
+        <label for="impDestTarget">가져올 위치 (현재 분기)</label>
+        <select class="form-select" id="impDestTarget"></select>
+      </div>
+    </div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <span class="import-summary" id="impSummary">가져올 항목을 선택하세요</span>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button class="btn btn-sm" data-close-modal="modalImport">취소</button>
+        <button class="btn btn-primary btn-sm" id="btnImpConfirm" disabled>가져오기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast-wrap" id="toastWrap"></div>
 
 <script>
@@ -1400,6 +1525,7 @@
     layers: svg('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', 14),
     star: svg('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>', 13.5),
     banner: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="7" y1="15" x2="13" y2="15"/>', 16),
+    importIn: svg('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>', 13.5),
     check: svg('<polyline points="20 6 9 17 4 12"/>', 14, 1.9)
   };
 
@@ -1772,7 +1898,52 @@
     accentColor: localStorage.getItem('ps_accent') || '#2563eb'
   };
 
-  let cmEditor = null, previewTimer = null, findSyncTimer = null, editorFindCtrl = null, selectedHistoryPayload = null, dragState = null;
+  let cmEditor = null, cmLineNumObserver = null, previewTimer = null, findSyncTimer = null, editorFindCtrl = null, selectedHistoryPayload = null, dragState = null;
+
+  function attachMobileLineNumberGuard(cm) {
+    cmLineNumObserver?.disconnect();
+    cmLineNumObserver = null;
+    const lineDiv = cm?.display?.lineDiv;
+    if (!lineDiv) return;
+
+    const sanitize = (el) => {
+      const t = el.textContent;
+      if (!t) return;
+      el.setAttribute('data-ln', t);
+      if (el.firstChild && el.firstChild.nodeType === 3) {
+        el.firstChild.nodeValue = '';
+        while (el.childNodes.length > 1) el.lastChild.remove();
+      } else {
+        el.textContent = '';
+        el.appendChild(document.createTextNode(''));
+      }
+    };
+
+    const scan = (root) => {
+      if (root.nodeType !== 1) return;
+      if (root.classList?.contains('CodeMirror-linenumber')) sanitize(root);
+      root.querySelectorAll?.('.CodeMirror-linenumber').forEach(sanitize);
+    };
+
+    scan(lineDiv);
+    cmLineNumObserver = new MutationObserver((muts) => {
+      for (const m of muts) {
+        if (m.type === 'characterData') {
+          const el = m.target.parentElement?.closest?.('.CodeMirror-linenumber');
+          if (el) sanitize(el);
+        } else {
+          for (const n of m.addedNodes) {
+            if (n.nodeType === 1) scan(n);
+            else if (n.nodeType === 3) {
+              const el = n.parentElement?.closest?.('.CodeMirror-linenumber');
+              if (el) sanitize(el);
+            }
+          }
+        }
+      }
+    });
+    cmLineNumObserver.observe(lineDiv, { childList: true, characterData: true, subtree: true });
+  }
   const saveTimers = new Map();
 
   const isHome = () => state.viewMode === 'home';
@@ -2261,16 +2432,28 @@
     return `#${ch(a.r, b.r)}${ch(a.g, b.g)}${ch(a.b, b.b)}`;
   };
 
+  let lastFaviconKey = '';
+
+  function updateThemeColorMeta() {
+    const color = state.theme === 'dark' ? '#131518' : '#ffffff';
+    const old = $('metaThemeColor');
+    if (old) old.remove();
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    meta.id = 'metaThemeColor';
+    meta.content = color;
+    document.head.appendChild(meta);
+  }
+
   function updateAppFavicon(c1, c2) {
+    const key = `${c1}|${c2}`;
+    if (key === lastFaviconKey) return;
+    lastFaviconKey = key;
+
     const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="url(#g)"/><path d="M21 16h14.5c7.2 0 12 4.3 12 10.8 0 6.6-4.8 11-12 11H28v10.2h-7V16zm7 6v9.8h6.8c3.6 0 5.7-1.8 5.7-4.9s-2.1-4.9-5.7-4.9H28z" fill="#fff"/></svg>`;
     const svgUri = `data:image/svg+xml,${encodeURIComponent(svgStr)}`;
     const fav = $('appFavicon');
     if (fav) fav.href = svgUri;
-    const meta = $('metaThemeColor');
-    if (meta) {
-      const chromeBg = mixHex(state.theme === 'dark' ? '#131518' : '#ffffff', c1, 0.06);
-      meta.setAttribute('content', chromeBg);
-    }
     const apple = $('appAppleIcon');
     if (apple) {
       const img = new Image();
@@ -2307,7 +2490,9 @@
 
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', state.theme);
+    document.documentElement.style.colorScheme = state.theme;
     applyAccentColor();
+    updateThemeColorMeta();
   }
 
   /* ================= CODEMIRROR MODE & CARD MARKDOWN RENDERER ================= */
@@ -2476,13 +2661,15 @@
       searchIconSlot: ICONS.search,
       btnClearSearch: ICONS.close,
       btnQuickCharInfo: ICONS.edit,
-      btnAddFolder: `${ICONS.plus}<span>폴더 추가</span>`,
+      btnAddFolder: `${ICONS.plus}<span>폴더</span>`,
+      btnImportFrom: `${ICONS.importIn}<span>가져오기</span>`,
       btnExportCsv: `${ICONS.table}<span>CSV</span>`,
       btnExportTxt: `${ICONS.download}<span>TXT</span>`,
       closeSettingsIcon: ICONS.close,
       closeHistoryIcon: ICONS.close,
       closeFormIcon: ICONS.close,
-      closeBannerIcon: ICONS.close
+      closeBannerIcon: ICONS.close,
+      closeImportIcon: ICONS.close
     }).forEach(([id, html]) => { $(id).innerHTML = html; });
   }
 
@@ -2626,6 +2813,8 @@
   /* ================= MAIN VIEWS ================= */
   function renderMain() {
     cleanupBannerHost($('homeBannerSlot'));
+    cmLineNumObserver?.disconnect();
+    cmLineNumObserver = null;
     cmEditor = null;
     editorFindCtrl = null;
     const main = $('mainPane');
@@ -3740,13 +3929,15 @@
 
     const mount = $('editorMount');
     if (window.CodeMirror) {
+      const useCE = isTouchDevice();
       cmEditor = CodeMirror(mount, {
         value: item.content || '',
         mode: getEditorMode(item),
         lineNumbers: state.showLineNumbers,
         lineWrapping: true, tabSize: 2,
-        inputStyle: isTouchDevice() ? 'contenteditable' : 'textarea'
+        inputStyle: useCE ? 'contenteditable' : 'textarea'
       });
+      if (useCE) attachMobileLineNumberGuard(cmEditor);
       if (isCode) cmEditor.getWrapperElement().classList.add('cm-code-mode');
       cmEditor.on('change', () => onContentChange(cmEditor.getValue()));
     } else {
@@ -4234,6 +4425,7 @@
         <span class="dd-pill ${counted ? 'on' : ''}">${counted ? 'ON' : 'OFF'}</span>
       </button>
       <div class="dd-sep"></div>
+      <button class="dd-item" id="ddImportToF"><span>다른 작품/분기에서 가져오기</span>${ICONS.importIn}</button>
       <button class="dd-item" id="ddRenameF"><span>폴더 이름/유형 변경</span>${ICONS.edit}</button>
       ${idx > 0 ? `<button class="dd-item" id="ddMoveFUp"><span>위로 이동</span>${ICONS.arrowUp}</button>` : ''}
       ${idx < branch.folders.length - 1 ? `<button class="dd-item" id="ddMoveFDown"><span>아래로 이동</span>${ICONS.arrowDown}</button>` : ''}
@@ -4250,6 +4442,7 @@
       if (nextAnchor) openFolderMenu(nextAnchor, folder);
       else closeDropdown();
     };
+    menu.querySelector('#ddImportToF').onclick = () => { closeDropdown(); openImportModal(folder.id); };
     menu.querySelector('#ddRenameF').onclick = () => {
       closeDropdown();
       openSimpleFormModal('폴더 설정', [
@@ -4473,6 +4666,341 @@
       toggleModal('modalForm', false);
       onSubmit(vals);
     };
+  }
+
+  function openImportModal(presetDestFolderId = '') {
+    const curWork = getActiveWork(), curBranch = getActiveBranch(curWork);
+    if (!curWork || !curBranch) return;
+
+    const workSel = $('impSourceWork'), brSel = $('impSourceBranch');
+    const filterInp = $('impFilterInput'), treeEl = $('impTreeList');
+    const destSel = $('impDestTarget'), warnEl = $('impEncWarn');
+    const sumEl = $('impSummary'), confirmBtn = $('btnImpConfirm');
+
+    const sortedWorks = [...state.works].sort((a, b) => (!!b.pinned - !!a.pinned) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
+    const defaultWork = sortedWorks.find(w => w.id !== curWork.id) || curWork;
+
+    let srcWorkId = defaultWork.id;
+    let srcBranchId = (srcWorkId === curWork.id
+      ? (curWork.branches.find(b => b.id !== curBranch.id)?.id || curBranch.id)
+      : (getActiveBranch(defaultWork)?.id || defaultWork.branches[0]?.id || ''));
+    let filterQuery = '';
+    const checkedItems = new Set();
+    const checkedEmptyFolders = new Set();
+    const collapsedFolders = new Set();
+
+    const kindLabel = (k) => k === 'lorebook' ? '로어북' : k === 'code' ? '코드' : '텍스트';
+    const itemKey = (fid, iid) => `${fid}::${iid}`;
+    const getSrcWork = () => state.works.find(w => w.id === srcWorkId) || null;
+    const getSrcBranch = () => {
+      const w = getSrcWork();
+      return w ? (w.branches.find(b => b.id === srcBranchId) || w.branches[0] || null) : null;
+    };
+
+    const renderWorkOptions = () => {
+      workSel.innerHTML = sortedWorks.map(w => {
+        const marks = [];
+        if (w.id === curWork.id) marks.push('현재 작품');
+        if (w.encrypted) marks.push('암호화');
+        const suffix = marks.length ? ` (${marks.join(' · ')})` : '';
+        return `<option value="${escHtml(w.id)}" ${w.id === srcWorkId ? 'selected' : ''}>${escHtml(w.title || '제목 없음')}${suffix}</option>`;
+      }).join('');
+    };
+
+    const renderBranchOptions = () => {
+      const sw = getSrcWork();
+      const branches = sw?.branches || [];
+      if (!branches.some(b => b.id === srcBranchId)) {
+        srcBranchId = (sw?.id === curWork.id
+          ? (branches.find(b => b.id !== curBranch.id)?.id || branches[0]?.id || '')
+          : (sw?.activeBranchId || branches[0]?.id || ''));
+      }
+      brSel.innerHTML = branches.map(b => {
+        const isSame = sw?.id === curWork.id && b.id === curBranch.id;
+        return `<option value="${escHtml(b.id)}" ${b.id === srcBranchId ? 'selected' : ''}>${escHtml(b.name)}${isSame ? ' (현재 분기)' : ''}</option>`;
+      }).join('');
+      warnEl.classList.toggle('hidden', !(sw?.encrypted && !curWork.encrypted));
+    };
+
+    const renderDestOptions = () => {
+      const existingOpts = curBranch.folders.map(f =>
+        `<option value="${escHtml(f.id)}">${escHtml(f.name)} (${kindLabel(f.kind)})</option>`
+      ).join('');
+      destSel.innerHTML = `
+        <option value="__merge__">같은 이름·유형 폴더에 합치기 (없으면 새 폴더)</option>
+        <option value="__new__">항상 새 폴더로 추가 (원본 폴더 유지)</option>
+        ${existingOpts ? `<optgroup label="현재 분기의 기존 폴더에 바로 넣기">${existingOpts}</optgroup>` : ''}`;
+      if (presetDestFolderId && curBranch.folders.some(f => f.id === presetDestFolderId)) {
+        destSel.value = presetDestFolderId;
+      } else {
+        destSel.value = '__merge__';
+      }
+    };
+
+    const getVisibleFolders = (sb) => {
+      const q = filterQuery.trim().toLowerCase();
+      return (sb?.folders || []).map(f => {
+        const fMatch = !q || (f.name || '').toLowerCase().includes(q);
+        const items = fMatch
+          ? (f.items || [])
+          : (f.items || []).filter(it => `${it.title || ''}
+${it.keywords || ''}`.toLowerCase().includes(q));
+        return (fMatch || items.length) ? { folder: f, items } : null;
+      }).filter(Boolean);
+    };
+
+    const updateSummary = () => {
+      const sb = getSrcBranch();
+      const destVal = destSel.value;
+      const allowEmpty = destVal === '__merge__' || destVal === '__new__';
+      let folderCnt = 0, itemCnt = 0;
+      for (const f of (sb?.folders || [])) {
+        const picked = (f.items || []).filter(it => checkedItems.has(itemKey(f.id, it.id))).length;
+        if (picked > 0) { folderCnt++; itemCnt += picked; }
+        else if (allowEmpty && !(f.items || []).length && checkedEmptyFolders.has(f.id)) { folderCnt++; }
+      }
+      if (!folderCnt && !itemCnt) {
+        sumEl.textContent = '가져올 항목을 선택하세요';
+        confirmBtn.disabled = true;
+      } else {
+        const parts = [];
+        if (allowEmpty) parts.push(`폴더 ${folderCnt}개`);
+        if (itemCnt) parts.push(`항목 ${itemCnt}개`);
+        sumEl.textContent = `${parts.join(' · ')} 선택됨`;
+        confirmBtn.disabled = false;
+      }
+    };
+
+    const renderTree = () => {
+      const prevScroll = treeEl.scrollTop;
+      const sb = getSrcBranch();
+      const destVal = destSel.value;
+      const allowEmpty = destVal === '__merge__' || destVal === '__new__';
+      const visible = getVisibleFolders(sb);
+
+      if (!sb || !(sb.folders || []).length) {
+        treeEl.innerHTML = '<div class="import-empty">선택한 분기에 폴더가 없습니다.</div>';
+        return updateSummary();
+      }
+      if (!visible.length) {
+        treeEl.innerHTML = `<div class="import-empty">"${escHtml(filterQuery.trim())}"에 일치하는 폴더·항목이 없습니다.</div>`;
+        return updateSummary();
+      }
+
+      treeEl.innerHTML = visible.map(({ folder: f, items }) => {
+        const isEmpty = !(f.items || []).length;
+        const isCollapsed = collapsedFolders.has(f.id);
+        const checkedCnt = items.filter(it => checkedItems.has(itemKey(f.id, it.id))).length;
+        const allChecked = isEmpty ? (allowEmpty && checkedEmptyFolders.has(f.id)) : (items.length > 0 && checkedCnt === items.length);
+        const someChecked = !isEmpty && checkedCnt > 0 && checkedCnt < items.length;
+        const fDisabled = isEmpty && !allowEmpty;
+        const fIcon = f.kind === 'lorebook' ? ICONS.book : f.kind === 'code' ? ICONS.code : ICONS.folder;
+        return `
+          <div class="import-folder" data-ifid="${escHtml(f.id)}">
+            <div class="import-folder-row" data-ifrow="${escHtml(f.id)}" ${fDisabled ? 'style="opacity:0.55;" title="기존 폴더 대상일 때는 빈 폴더를 가져올 수 없습니다"' : ''}>
+              <button type="button" class="import-chev" data-ifchev="${escHtml(f.id)}" aria-label="접기/펼치기" ${isEmpty ? 'style="visibility:hidden;"' : ''}>${isCollapsed ? ICONS.chevRight : ICONS.chevDown}</button>
+              <input type="checkbox" data-ifchk="${escHtml(f.id)}" ${allChecked ? 'checked' : ''} ${fDisabled ? 'disabled' : ''} data-indet="${someChecked ? '1' : '0'}" />
+              <span style="display:inline-flex;color:var(--text-muted);flex-shrink:0;">${fIcon}</span>
+              <span class="import-fname">${escHtml(f.name)}</span>
+              <span class="import-badge">${kindLabel(f.kind)}</span>
+              <span class="import-imeta">${isEmpty ? '빈 폴더' : `${items.length}개`}</span>
+            </div>
+            ${!isEmpty && !isCollapsed ? `<div class="import-items">${items.map(it => {
+              const key = itemKey(f.id, it.id);
+              const itIcon = isItemCode(it) ? ICONS.code : (f.kind === 'lorebook' || it.type === 'lorebook') ? ICONS.book : ICONS.file;
+              const len = (it.content || '').length;
+              return `
+                <label class="import-item-row">
+                  <input type="checkbox" data-iichk="${escHtml(key)}" ${checkedItems.has(key) ? 'checked' : ''} />
+                  <span style="display:inline-flex;opacity:0.75;flex-shrink:0;">${itIcon}</span>
+                  <span class="import-ititle">${escHtml(it.title || '제목 없음')}</span>
+                  ${len ? `<span class="import-imeta">${fmtNum(len)}자</span>` : ''}
+                </label>`;
+            }).join('')}</div>` : ''}
+          </div>`;
+      }).join('');
+
+      treeEl.querySelectorAll('input[data-indet="1"]').forEach(cb => { cb.indeterminate = true; });
+      treeEl.scrollTop = prevScroll;
+      updateSummary();
+    };
+
+    const resetSelectionAndRender = () => {
+      checkedItems.clear();
+      checkedEmptyFolders.clear();
+      collapsedFolders.clear();
+      renderTree();
+    };
+
+    workSel.onchange = () => {
+      srcWorkId = workSel.value;
+      srcBranchId = '';
+      renderBranchOptions();
+      resetSelectionAndRender();
+    };
+    brSel.onchange = () => {
+      srcBranchId = brSel.value;
+      resetSelectionAndRender();
+    };
+    destSel.onchange = () => renderTree();
+    filterInp.value = '';
+    filterInp.oninput = (e) => { filterQuery = e.target.value; renderTree(); };
+
+    $('btnImpSelectAll').onclick = () => {
+      const sb = getSrcBranch();
+      const allowEmpty = destSel.value === '__merge__' || destSel.value === '__new__';
+      for (const { folder: f, items } of getVisibleFolders(sb)) {
+        if (!(f.items || []).length) { if (allowEmpty) checkedEmptyFolders.add(f.id); }
+        else items.forEach(it => checkedItems.add(itemKey(f.id, it.id)));
+      }
+      renderTree();
+    };
+    $('btnImpClearAll').onclick = () => {
+      checkedItems.clear();
+      checkedEmptyFolders.clear();
+      renderTree();
+    };
+
+    treeEl.onclick = (e) => {
+      const chev = e.target.closest('[data-ifchev]');
+      if (chev) {
+        e.stopPropagation();
+        const fid = chev.dataset.ifchev;
+        if (collapsedFolders.has(fid)) collapsedFolders.delete(fid);
+        else collapsedFolders.add(fid);
+        return renderTree();
+      }
+      const fRow = e.target.closest('[data-ifrow]');
+      if (fRow && !e.target.closest('input[type="checkbox"]')) {
+        const cb = fRow.querySelector('input[data-ifchk]');
+        if (cb && !cb.disabled) { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true })); }
+      }
+    };
+
+    treeEl.onchange = (e) => {
+      const sb = getSrcBranch();
+      const fChk = e.target.closest('input[data-ifchk]');
+      if (fChk) {
+        const fid = fChk.dataset.ifchk;
+        const entry = getVisibleFolders(sb).find(x => x.folder.id === fid);
+        if (!entry) return;
+        if (!(entry.folder.items || []).length) {
+          if (fChk.checked) checkedEmptyFolders.add(fid);
+          else checkedEmptyFolders.delete(fid);
+        } else {
+          entry.items.forEach(it => {
+            const k = itemKey(fid, it.id);
+            if (fChk.checked) checkedItems.add(k);
+            else checkedItems.delete(k);
+          });
+        }
+        return renderTree();
+      }
+      const iChk = e.target.closest('input[data-iichk]');
+      if (iChk) {
+        const k = iChk.dataset.iichk;
+        if (iChk.checked) checkedItems.add(k);
+        else checkedItems.delete(k);
+        renderTree();
+      }
+    };
+
+    confirmBtn.onclick = async () => {
+      const sw = getSrcWork(), sb = getSrcBranch();
+      if (!sw || !sb) return;
+      const destVal = destSel.value;
+      const allowEmpty = destVal === '__merge__' || destVal === '__new__';
+
+      // Build immutable copy plan before mutating (safe even when importing within the same branch)
+      const plan = [];
+      for (const sf of (sb.folders || [])) {
+        const picked = (sf.items || []).filter(it => checkedItems.has(itemKey(sf.id, it.id)));
+        const isEmptyPicked = allowEmpty && !(sf.items || []).length && checkedEmptyFolders.has(sf.id);
+        if (!picked.length && !isEmptyPicked) continue;
+        plan.push({
+          folderMeta: {
+            name: sf.name,
+            kind: sf.kind || 'text',
+            ...(typeof sf.countTokens === 'boolean' ? { countTokens: sf.countTokens } : {})
+          },
+          items: picked.map(it => ({
+            id: uid('itm'),
+            title: it.title || '제목 없음',
+            type: it.type || 'text',
+            keywords: it.keywords || '',
+            content: it.content || ''
+          }))
+        });
+      }
+      if (!plan.length) return;
+
+      await saveLocalSnapshot(curWork, `가져오기 직전 백업 (${curBranch.name})`);
+
+      let addedFolders = 0, addedItems = 0;
+      const affectedFolderIds = new Set();
+
+      if (destVal === '__new__' || destVal === '__merge__') {
+        for (const step of plan) {
+          const existing = destVal === '__merge__'
+            ? curBranch.folders.find(f => f.name === step.folderMeta.name && (f.kind || 'text') === step.folderMeta.kind)
+            : null;
+          if (existing) {
+            for (const ci of step.items) {
+              adaptItemTypeForFolder(ci, existing);
+              existing.items.push(ci);
+            }
+            existing.collapsed = false;
+            addedItems += step.items.length;
+            affectedFolderIds.add(existing.id);
+          } else {
+            const nf = {
+              id: uid('fld'),
+              name: step.folderMeta.name,
+              kind: step.folderMeta.kind,
+              collapsed: false,
+              ...(typeof step.folderMeta.countTokens === 'boolean' ? { countTokens: step.folderMeta.countTokens } : {}),
+              items: step.items
+            };
+            curBranch.folders.push(nf);
+            addedFolders++;
+            addedItems += step.items.length;
+            affectedFolderIds.add(nf.id);
+          }
+        }
+      } else {
+        const destFolder = curBranch.folders.find(f => f.id === destVal);
+        if (!destFolder) return toast('대상 폴더를 찾지 못했습니다.');
+        for (const step of plan) {
+          for (const ci of step.items) {
+            adaptItemTypeForFolder(ci, destFolder);
+            destFolder.items.push(ci);
+            addedItems++;
+          }
+        }
+        destFolder.collapsed = false;
+        affectedFolderIds.add(destFolder.id);
+      }
+
+      scheduleWorkSave(curWork);
+      toggleModal('modalImport', false);
+      renderSidebar();
+      renderStatusbar();
+      if ((state.viewMode === 'loreCards' || state.viewMode === 'textCards') && affectedFolderIds.has(state.activeFolderId)) {
+        renderMain();
+      }
+
+      const parts = [];
+      if (addedFolders) parts.push(`폴더 ${addedFolders}개`);
+      if (addedItems) parts.push(`항목 ${addedItems}개`);
+      const srcLabel = sw.id === curWork.id ? sb.name : `${sw.title || '제목 없음'} · ${sb.name}`;
+      toast(parts.length ? `'${srcLabel}'에서 ${parts.join(', ')}를 가져왔습니다.` : '이미 같은 이름의 폴더가 있어 새로 추가된 항목이 없습니다.');
+    };
+
+    renderWorkOptions();
+    renderBranchOptions();
+    renderDestOptions();
+    renderTree();
+    toggleModal('modalImport', true);
   }
 
   /* ================= EXPORT & TEXT SERIALIZER ================= */
@@ -5245,6 +5773,7 @@
     $('segCurrent').onclick = () => { state.searchScope = 'current'; renderSidebar(); };
     $('segAll').onclick = () => { state.searchScope = 'all'; renderSidebar(); };
 
+    $('btnImportFrom').onclick = () => openImportModal();
     $('btnAddFolder').onclick = () => {
       const work = getActiveWork(), branch = getActiveBranch(work);
       if (!branch) return;
