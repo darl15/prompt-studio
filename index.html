@@ -241,7 +241,8 @@
 
     .tree-chevron { color: var(--text-faint); display: inline-flex; flex-shrink: 0; }
     .tree-folder-icon { color: var(--text-muted); display: inline-flex; flex-shrink: 0; }
-    .tree-folder-row.active-view .tree-folder-icon { color: var(--accent-text); }
+    .tree-folder-icon.is-filled { color: var(--text-main); }
+    .tree-folder-row.active-view .tree-folder-icon, .tree-folder-row.active-view .tree-folder-icon.is-filled { color: var(--accent-text); }
 
     .tree-items { margin-top: 1px; }
     .tree-item {
@@ -254,6 +255,8 @@
     .tree-item:hover { background: var(--bg-hover); color: var(--text-main); }
     .tree-item.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
     .tree-item-icon { opacity: 0.78; display: inline-flex; flex-shrink: 0; }
+    .tree-item-icon.is-filled { opacity: 1; color: var(--text-main); }
+    .tree-item.active .tree-item-icon.is-filled { color: var(--accent-text); }
     .tree-item-meta { font-size: 11px; color: var(--text-faint); font-variant-numeric: tabular-nums; flex-shrink: 0; }
     .tree-item.active .tree-item-meta { color: var(--accent-text); opacity: 0.8; }
     .tree-item-more { opacity: 0; width: 24px; height: 24px; border-radius: 5px; color: var(--text-muted); flex-shrink: 0; }
@@ -655,6 +658,7 @@
       font-size: 12.5px; outline: none;
     }
     .lore-count { font-size: 12px; padding: 2px 8px; border-radius: 5px; background: var(--bg-subtle); color: var(--text-muted); white-space: nowrap; }
+    .lore-count.always { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 
     /* Editor Find & Replace Bar */
     .find-bar { padding: 7px 12px; border-bottom: 1px solid var(--border); background: var(--bg-sidebar); display: flex; flex-direction: column; gap: 6px; }
@@ -804,6 +808,7 @@
       background: var(--accent-soft); color: var(--accent-text); border: 1px solid var(--accent-border); font-weight: 500;
     }
     .kw-pill.empty { background: var(--bg-subtle); color: var(--text-muted); border-color: var(--border); }
+    .kw-pill.always { background: var(--text-main); color: var(--bg-app); border-color: transparent; font-weight: 600; }
     .card-body { padding: 12px 14px; font-size: 13.5px; line-height: 1.68; color: var(--text-main); word-break: break-word; }
     .text-stack .card-body { max-height: 340px; overflow-y: auto; }
     .lore-grid .item-card { height: 320px; }
@@ -861,6 +866,9 @@
     .tp-label { display: inline-flex; align-items: center; gap: 7px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tp-dot { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
     .tp-val { font-variant-numeric: tabular-nums; color: var(--text-muted); font-size: 12px; flex-shrink: 0; }
+    .tp-doc-row { cursor: pointer; padding: 3px 5px; margin: 0 -5px; border-radius: 6px; transition: background 0.12s ease; }
+    .tp-doc-row:hover { background: var(--bg-hover); }
+    .tp-folder-tag { font-size: 10.5px; color: var(--text-faint); flex-shrink: 0; }
     .tp-budget-row {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-secondary);
@@ -1123,7 +1131,7 @@
     <main class="main" id="mainPane"></main>
   </div>
 
-  <footer class="statusbar hidden" id="statusbar" title="클릭하여 폴더별 토큰 분포 및 목표 한도 확인">
+  <footer class="statusbar hidden" id="statusbar" title="클릭하여 문서별 토큰 분포 및 목표 한도 확인">
     <div class="token-track" id="tokenTrack"></div>
     <div class="token-summary" id="tokenSummary"></div>
   </footer>
@@ -1263,9 +1271,13 @@
     search: svg('<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>', 14, 1.7),
     plus: svg('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 14, 1.8),
     folder: svg('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>', 15),
+    folderFilled: svg('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" fill="currentColor"/>', 15),
     folderOpen: svg('<path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v2H2V6z"/><path d="M2 10h20l-2 9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2l-2-9z"/>', 15),
+    folderOpenFilled: svg('<path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v2H2V6z" fill="currentColor" fill-opacity="0.55"/><path d="M2 10h20l-2 9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2l-2-9z" fill="currentColor"/>', 15),
     book: svg('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'),
+    bookFilled: svg('<path d="M6.5 2H20v15H6.5A2.5 2.5 0 0 0 4 19.5V4.5A2.5 2.5 0 0 1 6.5 2z" fill="currentColor"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>'),
     code: svg('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>'),
+    codeFilled: svg('<rect x="2" y="4" width="20" height="16" rx="3" fill="currentColor"/><polyline points="15 15 18 12 15 9" stroke="var(--bg-sidebar)" stroke-width="2"/><polyline points="9 9 6 12 9 15" stroke="var(--bg-sidebar)" stroke-width="2"/>', 14),
     file: svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>'),
     grid: svg('<rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/>', 13.5),
     rows: svg('<rect x="3" y="4" width="18" height="4" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="18" height="4" rx="1"/>', 13.5),
@@ -1292,9 +1304,9 @@
   };
 
   const FOLDER_KINDS = [
-    { value: 'text', label: '텍스트 폴더 (한 줄 카드 보기 · 토큰 합산)' },
-    { value: 'lorebook', label: '로어북 폴더 (그리드 카드 보기 · CSV 내보내기)' },
-    { value: 'code', label: '코드 폴더 (HTML/JSX · 작품 토큰 제외)' }
+    { value: 'text', label: '텍스트 폴더 (한 줄 카드 보기 · 기본 포함)' },
+    { value: 'lorebook', label: '로어북 폴더 (그리드 카드 · 상시발동만 포함)' },
+    { value: 'code', label: '코드 폴더 (HTML/JSX · 기본 제외)' }
   ];
 
   const ACCENT_PRESETS = [
@@ -1584,6 +1596,7 @@
       name: f.name,
       kind: f.kind || 'text',
       collapsed: !!f.collapsed,
+      ...(typeof f.countTokens === 'boolean' ? { countTokens: f.countTokens } : {}),
       items: (f.items || []).map(it => ({
         id: uid('itm'),
         title: it.title,
@@ -1661,7 +1674,17 @@
   const isHome = () => state.viewMode === 'home';
   const getActiveWork = () => state.works.find(w => w.id === state.activeWorkId) || state.works[0] || null;
   const getActiveBranch = (w = getActiveWork()) => w ? (w.branches.find(b => b.id === w.activeBranchId) || w.branches[0] || null) : null;
-  const isCodeItem = (f, it) => f?.kind === 'code' || it?.type === 'html' || it?.type === 'jsx';
+  const isItemCode = (it) => it?.type === 'html' || it?.type === 'jsx';
+  const isFolderCounted = (f) => typeof f?.countTokens === 'boolean' ? f.countTokens : f?.kind !== 'code';
+  const isLoreItem = (f, it) => !isItemCode(it) && (f?.kind === 'lorebook' || it?.type === 'lorebook');
+  const isAlwaysLore = (f, it) => isLoreItem(f, it) && splitCsv(it?.keywords).length === 0;
+  const isItemCounted = (f, it) => {
+    if (!isFolderCounted(f)) return false;
+    if (f.kind === 'code') return true;
+    if (isItemCode(it)) return false;
+    if (isLoreItem(f, it)) return splitCsv(it?.keywords).length === 0;
+    return true;
+  };
   const getEditorMode = (it) => it?.type === 'html' ? 'htmlmixed' : it?.type === 'jsx' ? 'jsx' : (state.mdEmphasis ? 'prompt-markdown' : 'null');
   const defaultItemType = (f) => f.kind === 'lorebook' ? 'lorebook' : f.kind === 'code' ? (f.name.toLowerCase().includes('jsx') ? 'jsx' : 'html') : 'text';
   const getProfilePos = (w) => {
@@ -1699,22 +1722,21 @@
 
   function calcWorkPromptBreakdown(branch = getActiveBranch()) {
     let chars = 0, tokens = 0, segIdx = 0;
-    const folders = [];
+    const items = [];
     for (const f of (branch?.folders || [])) {
-      let fChars = 0, fTokens = 0, hasNonCode = false;
-      for (const it of f.items) {
-        if (isCodeItem(f, it)) continue;
-        hasNonCode = true;
+      if (!isFolderCounted(f)) continue;
+      for (const it of (f.items || [])) {
+        if (!isItemCounted(f, it)) continue;
         const txt = it.content || '';
-        fChars += txt.length;
-        fTokens += estimateTokens(txt);
+        const iChars = txt.length;
+        const iTokens = estimateTokens(txt);
+        const color = TOKEN_SEG_COLORS[segIdx++ % TOKEN_SEG_COLORS.length];
+        items.push({ id: it.id, folderId: f.id, folderName: f.name, title: it.title || '제목 없음', chars: iChars, tokens: iTokens, color });
+        chars += iChars;
+        tokens += iTokens;
       }
-      const excluded = f.kind === 'code' || (!hasNonCode && f.items.length > 0);
-      const color = excluded ? 'var(--border-strong)' : TOKEN_SEG_COLORS[segIdx++ % TOKEN_SEG_COLORS.length];
-      folders.push({ id: f.id, name: f.name, chars: fChars, tokens: fTokens, excluded, color });
-      if (!excluded) { chars += fChars; tokens += fTokens; }
     }
-    return { chars, tokens, folders };
+    return { chars, tokens, items };
   }
 
   function scheduleWorkSave(work, createSnapshot = false, markDirty = true) {
@@ -2430,16 +2452,21 @@
         </div>
       </div>
       ${branch.folders.map(f => {
-        const fIcon = f.kind === 'lorebook' ? ICONS.book : f.kind === 'code' ? ICONS.code : (f.collapsed ? ICONS.folder : ICONS.folderOpen);
+        const fCounted = isFolderCounted(f);
+        const fIcon = f.kind === 'lorebook'
+          ? (fCounted ? ICONS.bookFilled : ICONS.book)
+          : f.kind === 'code'
+            ? (fCounted ? ICONS.codeFilled : ICONS.code)
+            : (f.collapsed ? (fCounted ? ICONS.folderFilled : ICONS.folder) : (fCounted ? ICONS.folderOpenFilled : ICONS.folderOpen));
         const cardType = f.kind === 'lorebook' ? 'loreCards' : f.kind === 'text' ? 'textCards' : '';
         const isCardActive = cardType && state.viewMode === cardType && state.activeFolderId === f.id;
         return `
           <div class="tree-folder" data-folder-wrap="${f.id}">
             <div class="tree-folder-row ${isCardActive ? 'active-view' : ''}" draggable="true" data-ftoggle="${f.id}">
               <span class="tree-chevron">${f.collapsed ? ICONS.chevRight : ICONS.chevDown}</span>
-              <span class="tree-folder-icon">${fIcon}</span>
+              <span class="tree-folder-icon ${fCounted ? 'is-filled' : ''}">${fIcon}</span>
               <span class="tree-folder-name">${escHtml(f.name)}</span>
-              ${f.kind === 'code' ? '<span class="code-badge">제외</span>' : ''}
+              ${f.kind === 'code' && !fCounted ? '<span class="code-badge">제외</span>' : ''}
               <div class="tree-folder-actions">
                 ${cardType ? `<button class="tree-mini-btn ${isCardActive ? 'active' : ''}" data-act="cards" data-fid="${f.id}" data-ctype="${cardType}" title="${f.kind === 'lorebook' ? '로어북 그리드 카드 보기' : '텍스트 한 줄 카드 보기'}">${f.kind === 'lorebook' ? ICONS.grid : ICONS.rows}</button>` : ''}
                 <button class="tree-mini-btn" data-act="fadd" data-fid="${f.id}" title="항목 추가">${ICONS.plus}</button>
@@ -2448,11 +2475,12 @@
             </div>
             ${f.collapsed ? '' : `<div class="tree-items">${f.items.map(it => {
               const active = state.viewMode === 'editor' && state.activeItemId === it.id;
-              const itIcon = it.type === 'lorebook' ? ICONS.book : (it.type === 'html' || it.type === 'jsx') ? ICONS.code : ICONS.file;
+              const alwaysLore = isAlwaysLore(f, it);
+              const itIcon = isItemCode(it) ? ICONS.code : (f.kind === 'lorebook' || it.type === 'lorebook') ? (alwaysLore ? ICONS.bookFilled : ICONS.book) : ICONS.file;
               const len = (it.content || '').length;
               return `
                 <div class="tree-item ${active ? 'active' : ''}" draggable="true" data-iselect="${it.id}" data-fid="${f.id}">
-                  <span class="tree-item-icon">${itIcon}</span>
+                  <span class="tree-item-icon ${alwaysLore ? 'is-filled' : ''}"${alwaysLore ? ' title="상시 발동 로어북"' : ''}>${itIcon}</span>
                   <span class="tree-item-title">${escHtml(it.title)}</span>
                   ${len ? `<span class="tree-item-meta">${fmtNum(len)}</span>` : ''}
                   <button class="tree-item-more" data-act="imenu" data-fid="${f.id}" data-iid="${it.id}" title="항목 메뉴">${ICONS.more}</button>
@@ -3275,7 +3303,7 @@
                 <button class="tree-mini-btn" data-act="del" data-id="${it.id}" title="삭제">${ICONS.trash}</button>
               </div>
             </div>
-            ${isLore ? `<div class="card-kw-list">${kws.length ? kws.map(k => `<span class="kw-pill">${escHtml(k)}</span>`).join('') : '<span class="kw-pill empty">키워드 없음</span>'}</div>` : ''}
+            ${isLore ? `<div class="card-kw-list">${kws.length ? kws.map(k => `<span class="kw-pill">${escHtml(k)}</span>`).join('') : '<span class="kw-pill always">상시 발동</span>'}</div>` : ''}
           </div>
           <div class="card-body">${renderMarkdownHighlightHtml(it.content)}</div>
         </div>`;
@@ -3301,9 +3329,11 @@
       const { field, id } = e.target.dataset || {};
       const it = field && id && folder.items.find(x => x.id === id);
       if (!it) return;
+      const prevAlways = isAlwaysLore(folder, it);
       it[field] = e.target.value;
       scheduleWorkSave(work);
       if (field === 'content') scheduleStatusbarRender();
+      else if (field === 'keywords' && prevAlways !== isAlwaysLore(folder, it)) { renderSidebar(); scheduleStatusbarRender(); }
     };
   }
 
@@ -3330,12 +3360,15 @@
           <button class="btn btn-sm" id="btnExportItemTxt" title="TXT 내보내기">${ICONS.download}<span class="hide-xs">TXT</span></button>
         </div>
       </div>
-      ${isLore ? `
+      ${isLore ? (() => {
+        const kwCnt = splitCsv(item.keywords).length;
+        return `
         <div class="lore-bar">
           <label>${ICONS.tag}<span>트리거 키워드 (쉼표 구분)</span></label>
-          <input class="lore-input" id="loreKeywordsInput" value="${escHtml(item.keywords || '')}" placeholder="예: 학원, 친구, 룸메이트" />
-          <span class="lore-count" id="loreKwCount">${splitCsv(item.keywords).length}개</span>
-        </div>` : ''}
+          <input class="lore-input" id="loreKeywordsInput" value="${escHtml(item.keywords || '')}" placeholder="비워두면 상시 발동 · 예: 학원, 친구, 룸메이트" />
+          <span class="lore-count ${kwCnt ? '' : 'always'}" id="loreKwCount">${kwCnt ? `${kwCnt}개` : '상시 발동'}</span>
+        </div>`;
+      })() : ''}
       <div class="find-bar ${state.showEditorFind ? '' : 'hidden'}" id="editorFindBar">
         <div class="find-row">
           <div class="find-input-wrap">
@@ -3378,9 +3411,14 @@
 
     if (isLore) {
       $('loreKeywordsInput').oninput = (e) => {
+        const prevAlways = isAlwaysLore(folder, item);
         item.keywords = e.target.value;
-        $('loreKwCount').textContent = `${splitCsv(item.keywords).length}개`;
+        const cnt = splitCsv(item.keywords).length;
+        const cntEl = $('loreKwCount');
+        cntEl.textContent = cnt ? `${cnt}개` : '상시 발동';
+        cntEl.classList.toggle('always', cnt === 0);
         scheduleWorkSave(work);
+        if (prevAlways !== isAlwaysLore(folder, item)) { renderSidebar(); renderStatusbar(); }
       };
     }
     if (isCode) {
@@ -3781,9 +3819,9 @@
     const stats = calcWorkPromptBreakdown(branch);
     const denom = Math.max(state.tokenBudget, stats.tokens, 1);
 
-    $('tokenTrack').innerHTML = stats.folders
-      .filter(f => !f.excluded && f.tokens > 0)
-      .map(f => `<div class="token-seg" style="width:${(f.tokens / denom * 100).toFixed(2)}%;background:${f.color};" title="${escHtml(f.name)}: ${fmtNum(f.chars)}자 (${fmtNum(f.tokens)} 토큰)"></div>`)
+    $('tokenTrack').innerHTML = stats.items
+      .filter(it => it.tokens > 0)
+      .map(it => `<div class="token-seg" style="width:${(it.tokens / denom * 100).toFixed(2)}%;background:${it.color};" title="${escHtml(it.folderName)} / ${escHtml(it.title)}: ${fmtNum(it.chars)}자 (${fmtNum(it.tokens)} 토큰)"></div>`)
       .join('');
 
     const sumEl = $('tokenSummary');
@@ -3794,25 +3832,26 @@
 
   function renderTokenPopover(stats, branch) {
     const pct = Math.round((stats.tokens / Math.max(state.tokenBudget, 1)) * 100);
-    const curItem = state.viewMode === 'editor' ? findFolderAndItem(branch, state.activeItemId).item : null;
+    const curRef = state.viewMode === 'editor' ? findFolderAndItem(branch, state.activeItemId) : { folder: null, item: null };
+    const curItem = curRef.item, curCounted = curItem ? isItemCounted(curRef.folder, curItem) : false;
 
     $('tokenPopoverRoot').innerHTML = `
       <div class="token-popover" id="tokenPopoverBox">
         <div class="tp-head">
-          <span>토큰 분포 (${pct}%)</span>
+          <span>문서별 토큰 분포 (${pct}%)</span>
           <span style="font-size:11.5px;font-weight:500;color:var(--text-muted);">${escHtml(branch.name)}</span>
         </div>
         ${curItem ? `
           <div class="tp-row" style="padding:6px 8px;border-radius:7px;background:var(--bg-sidebar);">
-            <span class="tp-label" style="font-weight:600;">현재: ${escHtml(curItem.title)}</span>
+            <span class="tp-label" style="font-weight:600;">현재: ${escHtml(curItem.title)}${curCounted ? '' : ' <span class="tp-folder-tag">(미포함)</span>'}</span>
             <span class="tp-val">${fmtNum((curItem.content || '').length)}자 · ${fmtNum(estimateTokens(curItem.content))}tok</span>
           </div>` : ''}
-        <div style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;">
-          ${stats.folders.map(f => `
-            <div class="tp-row" style="${f.excluded ? 'opacity:0.55;' : ''}">
-              <span class="tp-label"><span class="tp-dot" style="background:${f.color};"></span><span>${escHtml(f.name)}</span></span>
-              <span class="tp-val">${f.excluded ? '코드 제외' : `${fmtNum(f.chars)}자 · ${fmtNum(f.tokens)}tok`}</span>
-            </div>`).join('')}
+        <div style="display:flex;flex-direction:column;gap:4px;max-height:220px;overflow-y:auto;">
+          ${stats.items.length ? stats.items.map(it => `
+            <div class="tp-row tp-doc-row" data-tp-folder="${it.folderId}" data-tp-item="${it.id}" title="${escHtml(it.folderName)} / ${escHtml(it.title)}">
+              <span class="tp-label"><span class="tp-dot" style="background:${it.color};"></span><span style="overflow:hidden;text-overflow:ellipsis;">${escHtml(it.title)}</span><span class="tp-folder-tag">${escHtml(it.folderName)}</span></span>
+              <span class="tp-val">${fmtNum(it.chars)}자 · ${fmtNum(it.tokens)}tok</span>
+            </div>`).join('') : '<div style="padding:10px 4px;text-align:center;font-size:12px;color:var(--text-faint);">포함된 문서가 없습니다. 폴더 메뉴(⋯)에서 토큰 카운트를 켜주세요.</div>'}
         </div>
         <div class="tp-budget-row">
           <label for="tokenBudgetInput">목표 토큰 한도</label>
@@ -3820,6 +3859,15 @@
         </div>
       </div>`;
 
+    $('tokenPopoverBox').onclick = (e) => {
+      const row = e.target.closest('[data-tp-item]');
+      if (!row) return;
+      state.activeFolderId = row.dataset.tpFolder;
+      state.activeItemId = row.dataset.tpItem;
+      state.viewMode = 'editor';
+      closeTokenPopover();
+      renderAll();
+    };
     $('tokenBudgetInput').onchange = (e) => {
       state.tokenBudget = Math.max(500, Number(e.target.value) || 10000);
       localStorage.setItem('ps_token_budget', String(state.tokenBudget));
@@ -4032,14 +4080,26 @@
   function openFolderMenu(anchor, folder) {
     const work = getActiveWork(), branch = getActiveBranch(work);
     const idx = branch.folders.findIndex(f => f.id === folder.id);
-    let fChars = 0, fTokens = 0;
+    const counted = isFolderCounted(folder);
+    let fChars = 0, fTokens = 0, cTokens = 0;
     for (const it of (folder.items || [])) {
       const txt = it.content || '';
+      const tok = estimateTokens(txt);
       fChars += txt.length;
-      fTokens += estimateTokens(txt);
+      fTokens += tok;
+      if (isItemCounted(folder, it)) cTokens += tok;
     }
+    const statText = !counted
+      ? `${fmtNum(fChars)}자 · ${fmtNum(fTokens)}토큰 (제외)`
+      : folder.kind === 'lorebook'
+        ? `상시 ${fmtNum(cTokens)}토큰 / 전체 ${fmtNum(fTokens)}토큰`
+        : `${fmtNum(fChars)}자 · ${fmtNum(fTokens)}토큰`;
     const menu = showDropdown(anchor, `
-      <div class="dd-label" style="font-variant-numeric:tabular-nums;font-weight:500;">${fmtNum(fChars)}자 · ${fmtNum(fTokens)}토큰${folder.kind === 'code' ? ' (합산 제외)' : ''}</div>
+      <div class="dd-label" style="font-variant-numeric:tabular-nums;font-weight:500;">${statText}</div>
+      <button class="dd-item" id="ddToggleToken">
+        <span>토큰 미니바 포함</span>
+        <span class="dd-pill ${counted ? 'on' : ''}">${counted ? 'ON' : 'OFF'}</span>
+      </button>
       <div class="dd-sep"></div>
       <button class="dd-item" id="ddRenameF"><span>폴더 이름/유형 변경</span>${ICONS.edit}</button>
       ${idx > 0 ? `<button class="dd-item" id="ddMoveFUp"><span>위로 이동</span>${ICONS.arrowUp}</button>` : ''}
@@ -4047,6 +4107,16 @@
       <div class="dd-sep"></div>
       <button class="dd-item" id="ddDelF" style="color:var(--danger);"><span>폴더 삭제</span>${ICONS.trash}</button>`);
 
+    menu.querySelector('#ddToggleToken').onclick = (e) => {
+      e.stopPropagation();
+      folder.countTokens = !counted;
+      scheduleWorkSave(work);
+      renderSidebar();
+      renderStatusbar();
+      const nextAnchor = $('treeContainer').querySelector(`button[data-act="fmenu"][data-fid="${folder.id}"]`);
+      if (nextAnchor) openFolderMenu(nextAnchor, folder);
+      else closeDropdown();
+    };
     menu.querySelector('#ddRenameF').onclick = () => {
       closeDropdown();
       openSimpleFormModal('폴더 설정', [
@@ -4054,6 +4124,7 @@
         { id: 'kind', label: '폴더 유형', type: 'select', value: folder.kind, options: FOLDER_KINDS }
       ], ({ name, kind }) => {
         if (!name.trim()) return;
+        if (folder.kind !== kind) folder.countTokens = kind !== 'code';
         folder.name = name.trim(); folder.kind = kind;
         scheduleWorkSave(work); renderAll();
       });
