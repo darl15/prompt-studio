@@ -7,7 +7,7 @@
 [CSS]
 - Core: Layout, Buttons, Workspace, Sidebar(+DnD, Search), Main Content
 - Home: Gallery Grid/Cards, Badges, Vertical(1:1.6), Stealth Mode, Banner, Shortcuts Dock
-- Workspace: Lorebook Keyword Bar, Find & Replace, Editor & Split Preview, CodeMirror, CharInfo, Card Views & Markdown
+- Workspace: Lorebook Keyword Bar, Find & Replace, Editor & Split Preview/Branch Compare, CodeMirror, CharInfo, Card Views & Markdown
 - UI/Etc: Token Mini-Bar & Popover, Dropdowns/Accent, Modals, History & Diff, Toast, Responsive
 
 [JS ANCHORS] (Ctrl+F exact match)
@@ -16,7 +16,7 @@
 - DEFAULT & CUSTOM TEMPLATES / STATE & ACCESSORS
 - THEME & ACCENT CUSTOMIZER / CODEMIRROR MODE & CARD MARKDOWN RENDERER
 - ASSET IMAGE HANDLING / RENDER TOPBAR & SIDEBAR / MAIN VIEWS
-- HOME GALLERY VIEW / CHARACTER INFO VIEW / Card View / Single Item Editor + Split Preview
+- HOME GALLERY VIEW / CHARACTER INFO VIEW / Card View / Single Item Editor + Split Preview & Branch Compare
 - TOKEN MINI-BAR STATUSBAR & POPOVER / DRAG & DROP + ORDERING LOGIC
 - DROPDOWNS & MODALS / EXPORT & TEXT SERIALIZER / GITHUB SYNC & HISTORY DIFF
 - QUICK SHORTCUTS DOCK & SYNC / RENDER ALL & GLOBAL EVENTS / BOOTSTRAP
@@ -823,6 +823,97 @@
     .preview-props-input:focus { border-color: var(--accent); }
     .preview-iframe { flex: 1; width: 100%; border: none; background: var(--bg-app); }
 
+    /* Branch Split Compare Panel (Read-Only) */
+    .compare-pane { background: var(--bg-app); }
+    .compare-head {
+      display: flex; flex-direction: column; flex-shrink: 0;
+      border-bottom: 1px solid var(--border); background: var(--bg-sidebar);
+    }
+    .compare-head-row {
+      display: flex; align-items: center; gap: 6px; padding: 6px 10px; min-width: 0;
+    }
+    .compare-head-sub {
+      border-top: 1px solid var(--border); padding: 5px 10px;
+      justify-content: space-between; flex-wrap: wrap;
+    }
+    .compare-select {
+      height: 26px; padding: 0 7px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg-app); color: var(--text-main); font-size: 12px; outline: none;
+      min-width: 0; max-width: 100%;
+    }
+    .compare-select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-ring); }
+    .compare-sel-branch { flex: 0 1 132px; min-width: 76px; font-weight: 600; }
+    .compare-sel-item { flex: 1 1 120px; min-width: 84px; }
+    .compare-actions { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; }
+    .compare-diff-tools { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+    .cmp-stat { font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .cmp-stat.same { color: var(--emerald); font-weight: 600; }
+    .cmp-cap-badge {
+      font-size: 10.5px; padding: 1px 6px; border-radius: 4px;
+      background: var(--amber-soft); color: var(--amber); font-weight: 600; white-space: nowrap;
+    }
+    .compare-kw-bar {
+      padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--bg-sidebar);
+      display: flex; align-items: center; gap: 5px; flex-wrap: wrap; flex-shrink: 0;
+    }
+    .kw-pill.cmp-kw-diff {
+      background: var(--diff-del-bg); color: var(--diff-del-text); border-color: rgba(220, 38, 38, 0.28);
+    }
+    .compare-body {
+      flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px 56px;
+      background: var(--bg-app); color: var(--text-main);
+      font-size: 14px; line-height: 1.72; word-break: break-word;
+    }
+    .cmp-line {
+      position: relative; border-radius: 5px; padding: 1px 7px; margin: 1px -7px;
+      transition: background 0.14s ease, outline-color 0.14s ease;
+    }
+    .cmp-line-del {
+      background: var(--diff-del-bg);
+      box-shadow: inset 3px 0 0 var(--danger);
+    }
+    .cmp-line-del .md-h1, .cmp-line-del .md-h2, .cmp-line-del .md-h3,
+    .cmp-line-del .md-line, .cmp-line-del .md-bold { color: var(--diff-del-text); }
+    .cmp-line-mod {
+      background: rgba(220, 38, 38, 0.045);
+      box-shadow: inset 3px 0 0 var(--amber);
+    }
+    [data-theme="dark"] .cmp-line-mod { background: rgba(248, 113, 113, 0.085); }
+    .cmp-wdel {
+      background: var(--diff-del-bg); color: var(--diff-del-text);
+      border-bottom: 1.5px solid rgba(220, 38, 38, 0.42);
+      border-radius: 3px; padding: 0 2px;
+    }
+    .cmp-wadd-btn {
+      display: inline-flex; align-items: baseline; gap: 3px; vertical-align: baseline;
+      margin: 0 2px; padding: 0 5px; min-height: 18px; border-radius: 4px;
+      border: 1px solid rgba(16, 185, 129, 0.40); background: var(--diff-add-bg); color: var(--diff-add-text);
+      font-size: 11.5px; font-weight: 700; line-height: 1.38; cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .cmp-wadd-btn:hover { border-color: var(--emerald); }
+    .cmp-wadd-txt { display: none; font-weight: 500; white-space: pre-wrap; word-break: break-word; text-align: left; }
+    .cmp-wadd-btn.is-open { padding: 0 6px; }
+    .cmp-wadd-btn.is-open .cmp-wadd-txt { display: inline; }
+    .cmp-add-block { margin: 5px -7px; padding: 0 7px; display: flex; flex-direction: column; align-items: flex-start; }
+    .cmp-add-pill {
+      display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px;
+      border-radius: 999px; border: 1px dashed rgba(16, 185, 129, 0.50);
+      background: var(--diff-add-bg); color: var(--diff-add-text);
+      font-size: 11px; font-weight: 600; cursor: pointer;
+      transition: border-color 0.14s ease, filter 0.14s ease;
+    }
+    .cmp-add-pill:hover { border-style: solid; border-color: var(--emerald); }
+    .cmp-add-chev { display: inline-flex; transition: transform 0.16s ease; }
+    .cmp-add-preview {
+      display: none; width: 100%; margin-top: 4px; padding: 7px 10px; border-radius: 7px;
+      border: 1px solid rgba(16, 185, 129, 0.30); background: var(--diff-add-bg); color: var(--diff-add-text);
+      font-size: 12.5px; line-height: 1.58; white-space: pre-wrap; word-break: break-word;
+    }
+    .cmp-add-block.is-open .cmp-add-preview { display: block; }
+    .cmp-add-block.is-open .cmp-add-chev { transform: rotate(180deg); }
+    .cmp-hit-active { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 6px; }
+
     /* CodeMirror Custom Prompt-Markdown Styling */
     .CodeMirror {
       height: 100% !important; width: 100%;
@@ -1526,6 +1617,7 @@
     star: svg('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>', 13.5),
     banner: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="7" y1="15" x2="13" y2="15"/>', 16),
     importIn: svg('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>', 13.5),
+    columns: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/>', 14),
     check: svg('<polyline points="20 6 9 17 4 12"/>', 14, 1.9)
   };
 
@@ -1873,7 +1965,7 @@
     hiddenTags: new Set(readJsonLS('ps_hidden_tags', [])),
     galleryView: localStorage.getItem('ps_gallery_view') === 'vertical' ? 'vertical' : 'default',
     stealthMode: localStorage.getItem('ps_stealth_mode') === '1',
-    sidebarCollapsed: isMobile(), showPreview: true, showTokenPopover: false, isSyncing: false,
+    sidebarCollapsed: isMobile(), showPreview: true, showBranchCompare: false, showCompareDiff: localStorage.getItem('ps_cmp_diff') !== '0', showTokenPopover: false, isSyncing: false,
     showEditorFind: false, showEditorReplace: false, editorFindQuery: '', editorReplaceText: '',
     showLineNumbers: localStorage.getItem('ps_line_numbers') !== '0',
     mdEmphasis: localStorage.getItem('ps_md_emphasis') !== '0',
@@ -1883,7 +1975,7 @@
     templates: readJsonLS('ps_templates', []),
     defaultTemplateId: localStorage.getItem('ps_default_tpl_id') || '',
     selectedTemplateId: '',
-    editingCardIds: new Set(), assetCache: new Map(), assetBlobUrlCache: new Map(), imgSquareCache: new Map(), jsxPropsMap: new Map(),
+    editingCardIds: new Set(), assetCache: new Map(), assetBlobUrlCache: new Map(), imgSquareCache: new Map(), jsxPropsMap: new Map(), compareBranchMap: new Map(), compareItemMap: new Map(),
     deletedQueue: readJsonLS('ps_deleted_queue', []),
     bannerHtml: localStorage.getItem('ps_banner_html') || '',
     bannerDirty: localStorage.getItem('ps_banner_dirty') === '1',
@@ -1898,7 +1990,7 @@
     accentColor: localStorage.getItem('ps_accent') || '#2563eb'
   };
 
-  let cmEditor = null, cmLineNumObserver = null, previewTimer = null, findSyncTimer = null, editorFindCtrl = null, selectedHistoryPayload = null, dragState = null;
+  let cmEditor = null, cmLineNumObserver = null, previewTimer = null, compareTimer = null, findSyncTimer = null, editorFindCtrl = null, selectedHistoryPayload = null, dragState = null;
 
   function attachMobileLineNumberGuard(cm) {
     cmLineNumObserver?.disconnect();
@@ -2542,18 +2634,227 @@
       .replace(/(\[[^\]<]+\])/g, '<span class="md-bracket">$1</span>');
   }
 
+  function renderMdLineHtml(raw = '') {
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(raw)) return '<div class="md-hr"></div>';
+    if (!raw.trim()) return '<div class="md-blank"></div>';
+    const esc = escHtml(raw);
+    const hm = esc.match(/^(#{1,3})(\s+)(.*)$/);
+    if (hm) return `<div class="md-h${hm[1].length}"><span class="md-syn">${hm[1]}</span>${hm[2]}${highlightInlineMd(hm[3])}</div>`;
+    const lm = esc.match(/^(\s*)([-*+]|\d+\.)(\s+)(.*)$/);
+    if (lm) return `<div class="md-line">${lm[1]}<span class="md-list">${lm[2]}</span>${lm[3]}${highlightInlineMd(lm[4])}</div>`;
+    return `<div class="md-line">${highlightInlineMd(esc)}</div>`;
+  }
+
   function renderMarkdownHighlightHtml(text = '') {
     if (!text.trim()) return '<div style="color:var(--text-faint);font-size:12.5px;">내용이 비어 있습니다.</div>';
-    return text.split('\n').map(raw => {
-      if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(raw)) return '<div class="md-hr"></div>';
-      if (!raw.trim()) return '<div class="md-blank"></div>';
-      const esc = escHtml(raw);
-      const hm = esc.match(/^(#{1,3})(\s+)(.*)$/);
-      if (hm) return `<div class="md-h${hm[1].length}"><span class="md-syn">${hm[1]}</span>${hm[2]}${highlightInlineMd(hm[3])}</div>`;
-      const lm = esc.match(/^(\s*)([-*+]|\d+\.)(\s+)(.*)$/);
-      if (lm) return `<div class="md-line">${lm[1]}<span class="md-list">${lm[2]}</span>${lm[3]}${highlightInlineMd(lm[4])}</div>`;
-      return `<div class="md-line">${highlightInlineMd(esc)}</div>`;
+    return text.split('\n').map(renderMdLineHtml).join('');
+  }
+
+  /* Hybrid Line + Word Diff for Read-Only Branch Comparison (with DP cell caps) */
+  const DIFF_MAX_LINE_CELLS = 200000;
+  const DIFF_MAX_WORD_CELLS = 40000;
+  const DIFF_WORD_SIM_MIN = 0.35;
+
+  function computeLcsOps(a, b, maxCells) {
+    let start = 0, aEnd = a.length, bEnd = b.length;
+    while (start < aEnd && start < bEnd && a[start] === b[start]) start++;
+    while (aEnd > start && bEnd > start && a[aEnd - 1] === b[bEnd - 1]) { aEnd--; bEnd--; }
+
+    const m = aEnd - start, n = bEnd - start;
+    if (m * n > maxCells) return { ops: null, capped: true };
+
+    const ops = [];
+    for (let i = 0; i < start; i++) ops.push({ type: 'eq', v: a[i] });
+
+    if (m === 0) {
+      for (let j = start; j < bEnd; j++) ops.push({ type: 'add', v: b[j] });
+    } else if (n === 0) {
+      for (let i = start; i < aEnd; i++) ops.push({ type: 'del', v: a[i] });
+    } else {
+      const cols = n + 1;
+      const dp = new Int32Array((m + 1) * cols);
+      for (let i = m - 1; i >= 0; i--) {
+        const ai = a[start + i];
+        const row = i * cols, nextRow = (i + 1) * cols;
+        for (let j = n - 1; j >= 0; j--) {
+          dp[row + j] = ai === b[start + j]
+            ? dp[nextRow + j + 1] + 1
+            : (dp[nextRow + j] >= dp[row + j + 1] ? dp[nextRow + j] : dp[row + j + 1]);
+        }
+      }
+      let i = 0, j = 0;
+      while (i < m && j < n) {
+        if (a[start + i] === b[start + j]) {
+          ops.push({ type: 'eq', v: a[start + i] }); i++; j++;
+        } else if (dp[(i + 1) * cols + j] >= dp[i * cols + j + 1]) {
+          ops.push({ type: 'del', v: a[start + i] }); i++;
+        } else {
+          ops.push({ type: 'add', v: b[start + j] }); j++;
+        }
+      }
+      while (i < m) { ops.push({ type: 'del', v: a[start + i] }); i++; }
+      while (j < n) { ops.push({ type: 'add', v: b[start + j] }); j++; }
+    }
+
+    for (let i = aEnd; i < a.length; i++) ops.push({ type: 'eq', v: a[i] });
+    return { ops, capped: false };
+  }
+
+  function computeLineDiff(refLines, curLines) {
+    const res = computeLcsOps(refLines, curLines, DIFF_MAX_LINE_CELLS);
+    if (!res.capped) return res;
+    // Fast O(M+N) fallback when document exceeds cell cap
+    const curCounts = new Map();
+    for (const l of curLines) curCounts.set(l, (curCounts.get(l) || 0) + 1);
+    const refCounts = new Map();
+    for (const l of refLines) refCounts.set(l, (refCounts.get(l) || 0) + 1);
+    const ops = [];
+    for (const r of refLines) {
+      const c = curCounts.get(r) || 0;
+      if (c > 0) { ops.push({ type: 'eq', v: r }); curCounts.set(r, c - 1); }
+      else ops.push({ type: 'del', v: r });
+    }
+    for (const l of curLines) {
+      const c = refCounts.get(l) || 0;
+      if (c > 0) refCounts.set(l, c - 1);
+      else ops.push({ type: 'add', v: l });
+    }
+    return { ops, capped: true };
+  }
+
+  function tokenizeWords(line = '') {
+    return line.match(/\s+|[^\s.,!?;:()\[\]{}"'<>`~]+|./g) || [];
+  }
+
+  function computeWordDiff(refLine, curLine) {
+    const rToks = tokenizeWords(refLine), lToks = tokenizeWords(curLine);
+    const res = computeLcsOps(rToks, lToks, DIFF_MAX_WORD_CELLS);
+    if (res.capped) return { ok: false, capped: true };
+    const rNonWs = refLine.replace(/\s+/g, '').length;
+    const lNonWs = curLine.replace(/\s+/g, '').length;
+    let eqChars = 0;
+    for (const op of res.ops) {
+      if (op.type === 'eq') eqChars += op.v.replace(/\s+/g, '').length;
+    }
+    const sim = eqChars / Math.max(rNonWs, lNonWs, 1);
+    if (sim < DIFF_WORD_SIM_MIN) return { ok: false, capped: false };
+    return { ok: true, ops: res.ops, capped: false };
+  }
+
+  function renderAddedLinesBlock(lines) {
+    if (!lines.length) return '';
+    const n = lines.length;
+    const preview = lines.map(l => `+ ${l}`).join('\n');
+    return `<div class="cmp-add-block" data-cmp-hit="1"><button type="button" class="cmp-add-pill" data-cmp-toggle-add="1" title="클릭하여 왼쪽 편집본에 추가된 ${n}줄 보기"><span>+ ${n}줄</span><span class="cmp-add-chev">${ICONS.chevDown}</span></button><div class="cmp-add-preview">${escHtml(preview)}</div></div>`;
+  }
+
+  function renderWordDiffLine(refLine, wordOps) {
+    // Merge adjacent ops of same type so consecutive missing/added words form clean spans
+    const merged = [];
+    for (const op of wordOps) {
+      const prev = merged[merged.length - 1];
+      if (prev && prev.type === op.type) prev.v += op.v;
+      else merged.push({ type: op.type, v: op.v });
+    }
+    let hasVisibleDiff = false;
+    const inner = merged.map(seg => {
+      if (seg.type === 'eq') return escHtml(seg.v);
+      if (seg.type === 'del') {
+        if (!seg.v.trim()) return escHtml(seg.v);
+        hasVisibleDiff = true;
+        return `<mark class="cmp-wdel">${escHtml(seg.v)}</mark>`;
+      }
+      if (!seg.v.trim()) return '';
+      hasVisibleDiff = true;
+      const cleanAdd = seg.v.trim();
+      return `<button type="button" class="cmp-wadd-btn" data-cmp-toggle-wadd="1" title="클릭하여 왼쪽 추가 단어 보기"><span class="cmp-wadd-plus">+</span><span class="cmp-wadd-txt">${escHtml(cleanAdd)}</span></button>`;
     }).join('');
+    if (!hasVisibleDiff) return { html: renderMdLineHtml(refLine), isDiff: false };
+    const hm = refLine.match(/^(#{1,3})\s+/);
+    const cls = hm ? `md-h${hm[1].length}` : 'md-line';
+    return { html: `<div class="cmp-line cmp-line-mod" data-cmp-hit="1"><div class="${cls}">${inner}</div></div>`, isDiff: true };
+  }
+
+  function renderCompareDiffHtml(leftText = '', rightText = '') {
+    if (leftText === rightText) {
+      return { html: renderMarkdownHighlightHtml(rightText), diffCount: 0, capped: false };
+    }
+    const curLines = leftText.length ? leftText.split('\n') : [];
+    const refLines = rightText.length ? rightText.split('\n') : [];
+    const { ops, capped: lineCapped } = computeLineDiff(refLines, curLines);
+    let capped = lineCapped, diffCount = 0;
+    const out = [];
+
+    if (!rightText.trim() && leftText.trim()) {
+      out.push('<div style="color:var(--text-faint);font-size:12.5px;margin-bottom:6px;">비교 분기의 내용이 비어 있습니다.</div>');
+    }
+
+    let idx = 0;
+    while (idx < ops.length) {
+      if (ops[idx].type === 'eq') {
+        out.push(renderMdLineHtml(ops[idx].v));
+        idx++;
+        continue;
+      }
+      const dels = [], adds = [];
+      while (idx < ops.length && ops[idx].type !== 'eq') {
+        if (ops[idx].type === 'del') dels.push(ops[idx].v);
+        else adds.push(ops[idx].v);
+        idx++;
+      }
+
+      if (!dels.length) {
+        out.push(renderAddedLinesBlock(adds));
+        diffCount++;
+        continue;
+      }
+      if (!adds.length) {
+        dels.forEach((line, k) => {
+          out.push(`<div class="cmp-line cmp-line-del"${k === 0 ? ' data-cmp-hit="1"' : ''}>${renderMdLineHtml(line)}</div>`);
+        });
+        diffCount++;
+        continue;
+      }
+
+      // Paired hunk: try word-level diff per pair, fallback to full-line del + coalesced +N줄 mark
+      const pairCount = Math.min(dels.length, adds.length);
+      let pendingAdds = [];
+      const flushAdds = () => {
+        if (!pendingAdds.length) return;
+        out.push(renderAddedLinesBlock(pendingAdds));
+        diffCount++;
+        pendingAdds = [];
+      };
+
+      for (let k = 0; k < pairCount; k++) {
+        const rLine = dels[k], lLine = adds[k];
+        if (!rLine.trim() && !lLine.trim()) {
+          flushAdds();
+          out.push(renderMdLineHtml(rLine));
+          continue;
+        }
+        const wd = computeWordDiff(rLine, lLine);
+        if (wd.capped) capped = true;
+        if (wd.ok) {
+          flushAdds();
+          const rendered = renderWordDiffLine(rLine, wd.ops);
+          out.push(rendered.html);
+          if (rendered.isDiff) diffCount++;
+        } else {
+          out.push(`<div class="cmp-line cmp-line-del" data-cmp-hit="1">${renderMdLineHtml(rLine)}</div>`);
+          diffCount++;
+          pendingAdds.push(lLine);
+        }
+      }
+      for (let k = pairCount; k < dels.length; k++) {
+        out.push(`<div class="cmp-line cmp-line-del"${k === pairCount ? ' data-cmp-hit="1"' : ''}>${renderMdLineHtml(dels[k])}</div>`);
+        if (k === pairCount) diffCount++;
+      }
+      for (let k = pairCount; k < adds.length; k++) pendingAdds.push(adds[k]);
+      flushAdds();
+    }
+
+    return { html: out.join(''), diffCount, capped };
   }
 
   /* ================= ASSET IMAGE HANDLING ================= */
@@ -2813,6 +3114,7 @@
   /* ================= MAIN VIEWS ================= */
   function renderMain() {
     cleanupBannerHost($('homeBannerSlot'));
+    clearTimeout(compareTimer);
     cmLineNumObserver?.disconnect();
     cmLineNumObserver = null;
     cmEditor = null;
@@ -3659,9 +3961,64 @@
     };
   }
 
-  /* Single Item Editor + HTML/JSX Split Preview */
+  function bindSplitResizer(resizer, stage, pane) {
+    if (!resizer || !stage || !pane) return;
+    const applySize = (pct, vertical) => {
+      const v = Math.round(Math.min(vertical ? 75 : 78, Math.max(20, pct)) * 10) / 10;
+      if (vertical) { state.previewHeight = v; pane.style.setProperty('--preview-h', `${v}%`); localStorage.setItem('ps_preview_h', String(v)); }
+      else { state.previewWidth = v; pane.style.setProperty('--preview-w', `${v}%`); localStorage.setItem('ps_preview_w', String(v)); }
+    };
+    resizer.onpointerdown = (e) => {
+      e.preventDefault();
+      const vertical = isMobile();
+      stage.classList.add('is-resizing');
+      resizer.setPointerCapture(e.pointerId);
+      const onMove = (ev) => {
+        const r = stage.getBoundingClientRect();
+        const pct = vertical ? ((r.bottom - ev.clientY) / r.height) * 100 : ((r.right - ev.clientX) / r.width) * 100;
+        applySize(pct, vertical);
+      };
+      const onUp = () => {
+        stage.classList.remove('is-resizing');
+        resizer.onpointermove = resizer.onpointerup = resizer.onpointercancel = null;
+        cmEditor?.refresh();
+      };
+      resizer.onpointermove = onMove;
+      resizer.onpointerup = resizer.onpointercancel = onUp;
+    };
+    resizer.ondblclick = () => { applySize(isMobile() ? 45 : 46, isMobile()); cmEditor?.refresh(); };
+  }
+
+  function resolveCompareEntry(work, cmpBranch, leftFolder, leftItem) {
+    const entries = [];
+    for (const f of (cmpBranch?.folders || [])) {
+      for (const it of (f.items || [])) {
+        if (!isItemCode(it)) entries.push({ folder: f, item: it });
+      }
+    }
+    if (!entries.length) return { folder: null, item: null, entries };
+    const key = `${work.id}:${leftItem.id}:${cmpBranch.id}`;
+    const savedId = state.compareItemMap.get(key);
+    const picked = (savedId && entries.find(e => e.item.id === savedId))
+      || entries.find(e => e.item.id === leftItem.id)
+      || entries.find(e => e.folder.name === leftFolder.name && e.item.title === leftItem.title)
+      || entries.find(e => e.item.title === leftItem.title)
+      || entries[0];
+    return { folder: picked.folder, item: picked.item, entries };
+  }
+
+  /* Single Item Editor + HTML/JSX Split Preview & Read-Only Branch Compare */
   function renderItemEditorView(main, work, folder, item) {
     const isCode = item.type === 'html' || item.type === 'jsx', isLore = item.type === 'lorebook';
+    const activeBranch = getActiveBranch(work);
+    const otherBranches = !isCode ? (work.branches || []).filter(b => b.id !== activeBranch?.id) : [];
+    const showCompare = !isCode && state.showBranchCompare && otherBranches.length > 0;
+    let cmpBranch = null;
+    if (showCompare) {
+      const savedBrId = state.compareBranchMap.get(work.id);
+      cmpBranch = otherBranches.find(b => b.id === savedBrId) || otherBranches[0];
+      state.compareBranchMap.set(work.id, cmpBranch.id);
+    }
 
     main.innerHTML = `
       <div class="main-header">
@@ -3677,7 +4034,9 @@
               `<option value="${v}" ${item.type === v ? 'selected' : ''}>${l}</option>`).join('')}
           </select>
           <button class="btn btn-sm ${state.showEditorFind ? 'btn-accent-soft' : ''}" id="btnToggleFind" title="편집기 내 검색/바꾸기 (Ctrl+F)">${ICONS.search}</button>
-          ${isCode ? `<button class="btn btn-sm" id="btnTogglePreview" title="${state.showPreview ? '미리보기 숨김' : '미리보기'}">${ICONS.eye}<span class="hide-xs">${state.showPreview ? '미리보기 숨김' : '미리보기'}</span></button>` : ''}
+          ${isCode
+            ? `<button class="btn btn-sm" id="btnTogglePreview" title="${state.showPreview ? '미리보기 숨김' : '미리보기'}">${ICONS.eye}<span class="hide-xs">${state.showPreview ? '미리보기 숨김' : '미리보기'}</span></button>`
+            : `<button class="btn btn-sm ${showCompare ? 'btn-accent-soft' : ''}" id="btnToggleCompare" title="${otherBranches.length ? '다른 분기와 분할 비교' : '비교할 다른 분기를 추가하면 사용할 수 있습니다'}">${ICONS.columns}<span class="hide-xs">분기 비교</span></button>`}
           <button class="btn btn-sm" id="btnCopyItem" title="복사">${ICONS.copy}<span class="hide-xs">복사</span></button>
           <button class="btn btn-sm" id="btnExportItemTxt" title="TXT 내보내기">${ICONS.download}<span class="hide-xs">TXT</span></button>
         </div>
@@ -3724,6 +4083,34 @@
             </div>
             <iframe class="preview-iframe" id="codePreviewFrame" sandbox="allow-scripts"></iframe>
           </div>` : ''}
+        ${showCompare ? `
+          <div class="split-resizer" id="splitResizer" title="드래그하여 크기 조절 (더블클릭 초기화)"></div>
+          <section class="preview-pane compare-pane" id="previewPane" style="--preview-w:${state.previewWidth}%;--preview-h:${state.previewHeight}%;" aria-label="분기 비교 패널">
+            <div class="compare-head">
+              <div class="compare-head-row">
+                <span style="display:inline-flex;color:var(--text-muted);flex-shrink:0;" title="비교 분기">${ICONS.branch}</span>
+                <select class="compare-select compare-sel-branch" id="cmpBranchSelect" aria-label="비교할 분기 선택"></select>
+                <select class="compare-select compare-sel-item" id="cmpItemSelect" aria-label="비교할 항목 선택"></select>
+                <div class="compare-actions">
+                  <button type="button" class="tree-mini-btn" id="btnCmpCopy" title="비교 항목 내용 복사">${ICONS.copy}</button>
+                  <button type="button" class="tree-mini-btn" id="btnCmpSwitch" title="이 분기로 전환하여 편집">${ICONS.external}</button>
+                  <button type="button" class="tree-mini-btn" id="btnCmpClose" title="비교 패널 닫기">${ICONS.close}</button>
+                </div>
+              </div>
+              <div class="compare-head-row compare-head-sub">
+                <div class="compare-diff-tools">
+                  <button type="button" class="btn btn-xs ${state.showCompareDiff ? 'btn-accent-soft' : ''}" id="btnCmpDiffToggle" title="현재 편집본과 다른 부분 하이라이트">차이 비교 ${state.showCompareDiff ? 'ON' : 'OFF'}</button>
+                  <span class="cmp-stat ${state.showCompareDiff ? '' : 'hidden'}" id="cmpDiffStat"></span>
+                  <button type="button" class="tree-mini-btn ${state.showCompareDiff ? '' : 'hidden'}" id="btnCmpPrev" title="이전 차이로 이동">${ICONS.arrowUp}</button>
+                  <button type="button" class="tree-mini-btn ${state.showCompareDiff ? '' : 'hidden'}" id="btnCmpNext" title="다음 차이로 이동">${ICONS.arrowDown}</button>
+                  <span class="cmp-cap-badge hidden" id="cmpCapBadge" title="문서가 길어 일부 구간은 간략 비교로 표시됩니다">간략 비교</span>
+                </div>
+                <span class="cmp-stat hide-xs" id="cmpMetric"></span>
+              </div>
+            </div>
+            <div class="compare-kw-bar hidden" id="cmpKwBar"></div>
+            <div class="compare-body" id="cmpBody"></div>
+          </section>` : ''}
       </div>`;
 
     $('editorItemTitle').oninput = (e) => { item.title = e.target.value; scheduleWorkSave(work); renderSidebar(); };
@@ -3741,8 +4128,11 @@
         cntEl.classList.toggle('always', cnt === 0);
         scheduleWorkSave(work);
         if (prevAlways !== isAlwaysLore(folder, item)) { renderSidebar(); renderStatusbar(); }
+        if (updateCompareView && state.showCompareDiff) { clearTimeout(compareTimer); compareTimer = setTimeout(() => updateCompareView(true), 220); }
       };
     }
+    let updateCompareView = null;
+
     if (isCode) {
       $('btnTogglePreview').onclick = () => { state.showPreview = !state.showPreview; renderMain(); };
       if ($('btnRefreshPreview')) $('btnRefreshPreview').onclick = () => updateCodePreview(item);
@@ -3753,32 +4143,182 @@
           previewTimer = setTimeout(() => updateCodePreview(item), 260);
         };
       }
-      const resizer = $('splitResizer'), stage = $('editorStage'), pane = $('previewPane');
-      if (resizer && stage && pane) {
-        const applySize = (pct, vertical) => {
-          const v = Math.round(Math.min(vertical ? 75 : 78, Math.max(20, pct)) * 10) / 10;
-          if (vertical) { state.previewHeight = v; pane.style.setProperty('--preview-h', `${v}%`); localStorage.setItem('ps_preview_h', String(v)); }
-          else { state.previewWidth = v; pane.style.setProperty('--preview-w', `${v}%`); localStorage.setItem('ps_preview_w', String(v)); }
+      bindSplitResizer($('splitResizer'), $('editorStage'), $('previewPane'));
+    } else {
+      $('btnToggleCompare').onclick = () => {
+        if (!otherBranches.length) return toast('비교할 다른 분기가 없습니다. 상단 분기 메뉴에서 분기를 추가해 보세요.');
+        state.showBranchCompare = !state.showBranchCompare;
+        renderMain();
+      };
+      if (showCompare && cmpBranch) {
+        bindSplitResizer($('splitResizer'), $('editorStage'), $('previewPane'));
+        const brSel = $('cmpBranchSelect'), itSel = $('cmpItemSelect');
+        const diffBtn = $('btnCmpDiffToggle'), statEl = $('cmpDiffStat');
+        const prevBtn = $('btnCmpPrev'), nextBtn = $('btnCmpNext'), capEl = $('cmpCapBadge');
+        const metricEl = $('cmpMetric'), kwBar = $('cmpKwBar'), bodyEl = $('cmpBody');
+
+        let cmpHitEls = [], cmpHitIdx = -1, curCmpFolder = null, curCmpItem = null;
+
+        const syncHitFocus = (scroll = true) => {
+          cmpHitEls.forEach((el, i) => el.classList.toggle('cmp-hit-active', i === cmpHitIdx));
+          if (state.showCompareDiff && cmpHitEls.length) {
+            statEl.textContent = cmpHitIdx >= 0 ? `${cmpHitIdx + 1}/${cmpHitEls.length}` : `차이 ${cmpHitEls.length}곳`;
+            statEl.classList.remove('same');
+            if (scroll && cmpHitIdx >= 0) cmpHitEls[cmpHitIdx].scrollIntoView({ block: 'center', behavior: 'smooth' });
+          }
         };
-        resizer.onpointerdown = (e) => {
-          e.preventDefault();
-          const vertical = isMobile();
-          stage.classList.add('is-resizing');
-          resizer.setPointerCapture(e.pointerId);
-          const onMove = (ev) => {
-            const r = stage.getBoundingClientRect();
-            const pct = vertical ? ((r.bottom - ev.clientY) / r.height) * 100 : ((r.right - ev.clientX) / r.width) * 100;
-            applySize(pct, vertical);
-          };
-          const onUp = () => {
-            stage.classList.remove('is-resizing');
-            resizer.onpointermove = resizer.onpointerup = resizer.onpointercancel = null;
-            cmEditor?.refresh();
-          };
-          resizer.onpointermove = onMove;
-          resizer.onpointerup = resizer.onpointercancel = onUp;
+
+        const stepCompareHit = (delta) => {
+          if (!cmpHitEls.length) return;
+          cmpHitIdx = cmpHitIdx < 0
+            ? (delta > 0 ? 0 : cmpHitEls.length - 1)
+            : (cmpHitIdx + delta + cmpHitEls.length) % cmpHitEls.length;
+          syncHitFocus(true);
         };
-        resizer.ondblclick = () => { applySize(isMobile() ? 45 : 46, isMobile()); cmEditor?.refresh(); };
+
+        const populateSelectors = () => {
+          brSel.innerHTML = otherBranches.map(b =>
+            `<option value="${escHtml(b.id)}" ${b.id === cmpBranch.id ? 'selected' : ''}>${escHtml(b.name)}</option>`
+          ).join('');
+          const resolved = resolveCompareEntry(work, cmpBranch, folder, item);
+          curCmpFolder = resolved.folder;
+          curCmpItem = resolved.item;
+          if (!resolved.entries.length) {
+            itSel.innerHTML = '<option value="">비교할 텍스트/로어북 없음</option>';
+            itSel.disabled = true;
+          } else {
+            itSel.disabled = false;
+            const byFolder = new Map();
+            for (const entry of resolved.entries) {
+              if (!byFolder.has(entry.folder.id)) byFolder.set(entry.folder.id, { name: entry.folder.name, items: [] });
+              byFolder.get(entry.folder.id).items.push(entry.item);
+            }
+            itSel.innerHTML = [...byFolder.values()].map(g =>
+              `<optgroup label="${escHtml(g.name)}">${g.items.map(it =>
+                `<option value="${escHtml(it.id)}" ${it.id === curCmpItem?.id ? 'selected' : ''}>${escHtml(it.title || '제목 없음')}</option>`
+              ).join('')}</optgroup>`
+            ).join('');
+          }
+        };
+
+        updateCompareView = (preserveScroll = true) => {
+          const prevScroll = preserveScroll ? bodyEl.scrollTop : 0;
+          const diffOn = state.showCompareDiff;
+          diffBtn.classList.toggle('btn-accent-soft', diffOn);
+          diffBtn.textContent = `차이 비교 ${diffOn ? 'ON' : 'OFF'}`;
+          statEl.classList.toggle('hidden', !diffOn);
+          prevBtn.classList.toggle('hidden', !diffOn);
+          nextBtn.classList.toggle('hidden', !diffOn);
+          capEl.classList.add('hidden');
+          cmpHitEls = [];
+          cmpHitIdx = -1;
+
+          if (!curCmpItem) {
+            metricEl.textContent = '';
+            kwBar.classList.add('hidden');
+            statEl.textContent = '';
+            prevBtn.disabled = nextBtn.disabled = true;
+            $('btnCmpCopy').disabled = $('btnCmpSwitch').disabled = true;
+            bodyEl.innerHTML = '<div style="padding:20px 4px;text-align:center;color:var(--text-faint);font-size:12.5px;">선택한 분기에 비교할 텍스트·로어북 항목이 없습니다.</div>';
+            return;
+          }
+
+          $('btnCmpCopy').disabled = $('btnCmpSwitch').disabled = false;
+          metricEl.textContent = fmtMetric(curCmpItem.content);
+
+          // Keywords strip for compared lorebook items
+          const cmpIsLore = isLoreItem(curCmpFolder, curCmpItem);
+          if (cmpIsLore) {
+            const cmpKws = splitCsv(curCmpItem.keywords);
+            const leftKwSet = new Set(isLore ? splitCsv(item.keywords).map(k => k.toLowerCase()) : []);
+            kwBar.classList.remove('hidden');
+            kwBar.innerHTML = `<span style="color:var(--text-faint);font-size:11px;font-weight:600;margin-right:2px;">키워드</span>${
+              cmpKws.length
+                ? cmpKws.map(k => {
+                    const missing = diffOn && isLore && !leftKwSet.has(k.toLowerCase());
+                    return `<span class="kw-pill ${missing ? 'cmp-kw-diff' : ''}"${missing ? ' title="현재 편집본 키워드에는 없음"' : ''}>${escHtml(k)}</span>`;
+                  }).join('')
+                : '<span class="kw-pill always">상시 발동</span>'
+            }`;
+          } else {
+            kwBar.classList.add('hidden');
+          }
+
+          if (!diffOn) {
+            bodyEl.innerHTML = renderMarkdownHighlightHtml(curCmpItem.content);
+            bodyEl.scrollTop = prevScroll;
+            return;
+          }
+
+          const diff = renderCompareDiffHtml(item.content || '', curCmpItem.content || '');
+          bodyEl.innerHTML = diff.html;
+          capEl.classList.toggle('hidden', !diff.capped);
+          cmpHitEls = [...bodyEl.querySelectorAll('[data-cmp-hit]')];
+          prevBtn.disabled = nextBtn.disabled = cmpHitEls.length === 0;
+          if (!cmpHitEls.length) {
+            statEl.textContent = '동일';
+            statEl.classList.add('same');
+          } else {
+            statEl.textContent = `차이 ${cmpHitEls.length}곳`;
+            statEl.classList.remove('same');
+          }
+          bodyEl.scrollTop = prevScroll;
+        };
+
+        brSel.onchange = () => {
+          const found = otherBranches.find(b => b.id === brSel.value);
+          if (!found) return;
+          cmpBranch = found;
+          state.compareBranchMap.set(work.id, cmpBranch.id);
+          populateSelectors();
+          updateCompareView(false);
+        };
+        itSel.onchange = () => {
+          const picked = findFolderAndItem(cmpBranch, itSel.value);
+          if (!picked.item) return;
+          curCmpFolder = picked.folder;
+          curCmpItem = picked.item;
+          state.compareItemMap.set(`${work.id}:${item.id}:${cmpBranch.id}`, curCmpItem.id);
+          updateCompareView(false);
+        };
+        diffBtn.onclick = () => {
+          state.showCompareDiff = !state.showCompareDiff;
+          localStorage.setItem('ps_cmp_diff', state.showCompareDiff ? '1' : '0');
+          updateCompareView(true);
+        };
+        prevBtn.onclick = () => stepCompareHit(-1);
+        nextBtn.onclick = () => stepCompareHit(1);
+        $('btnCmpCopy').onclick = () => {
+          if (curCmpItem) copyText(curCmpItem.content || '', `'${cmpBranch.name} / ${curCmpItem.title}' 복사 완료`);
+        };
+        $('btnCmpSwitch').onclick = () => {
+          if (!cmpBranch || !curCmpFolder || !curCmpItem) return;
+          const prevBrId = activeBranch?.id;
+          if (prevBrId) state.compareBranchMap.set(work.id, prevBrId);
+          work.activeBranchId = cmpBranch.id;
+          state.activeFolderId = curCmpFolder.id;
+          state.activeItemId = curCmpItem.id;
+          state.viewMode = 'editor';
+          scheduleWorkSave(work, false, false);
+          renderAll();
+          toast(`'${cmpBranch.name}' 분기로 전환했습니다.`);
+        };
+        $('btnCmpClose').onclick = () => {
+          state.showBranchCompare = false;
+          renderMain();
+        };
+        bodyEl.onclick = (e) => {
+          const addBtn = e.target.closest('[data-cmp-toggle-add]');
+          if (addBtn) {
+            addBtn.closest('.cmp-add-block')?.classList.toggle('is-open');
+            return;
+          }
+          const wBtn = e.target.closest('[data-cmp-toggle-wadd]');
+          if (wBtn) wBtn.classList.toggle('is-open');
+        };
+
+        populateSelectors();
+        updateCompareView(false);
       }
     }
 
@@ -3842,6 +4382,7 @@
       scheduleStatusbarRender();
       if (state.showEditorFind && !suppressFindSync) { clearTimeout(findSyncTimer); findSyncTimer = setTimeout(() => runFind(true, false), 150); }
       if (isCode && state.showPreview) { clearTimeout(previewTimer); previewTimer = setTimeout(() => updateCodePreview(item), 380); }
+      if (updateCompareView && state.showCompareDiff) { clearTimeout(compareTimer); compareTimer = setTimeout(() => updateCompareView(true), 380); }
     };
 
     const replaceOne = () => {
