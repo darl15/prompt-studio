@@ -1,11 +1,11 @@
 <!--
-=== FILE MAP (~6,550 lines) ===
+=== FILE MAP (~6,900 lines) ===
 [HTML]
-- Layout: Topbar, Sidebar, Main Workspace (Home / CharInfo / Editor / Cards)
+- Layout: Topbar, Sidebar(+Bulk Bar), Main Workspace (Home / CharInfo / Editor / Cards)
 - Modals: Settings, History & Diff, Generic Prompt/Folder, Home Banner, Cross-Work Import
 
 [CSS]
-- Core: Layout, Buttons, Workspace, Sidebar(+DnD, Search), Main Content
+- Core: Layout, Buttons, Workspace, Sidebar(+DnD, Multi-Select, Bulk Bar, Search), Custom Checkbox, Main Content
 - Home: Gallery Grid/Cards, Badges, Vertical(1:1.6), Stealth Mode, Banner, Shortcuts Dock
 - Workspace: Lorebook Keyword Bar, Find & Replace, Editor & Split Preview, Branch Split Compare, CodeMirror, CharInfo, Card Views & Markdown
 - UI/Etc: Token Mini-Bar & Popover, Dropdowns/Accent, Modals, History & Diff, Cross-Work / Branch Import, Toast, Responsive
@@ -15,7 +15,7 @@
 - UNIFIED INDEXEDDB STORAGE / WEB CRYPTO & GITHUB API
 - DEFAULT & CUSTOM TEMPLATES / STATE & ACCESSORS
 - THEME & ACCENT CUSTOMIZER / CODEMIRROR MODE & CARD MARKDOWN RENDERER / Hybrid Line + Word Diff
-- ASSET IMAGE HANDLING / RENDER TOPBAR & SIDEBAR / MAIN VIEWS
+- ASSET IMAGE HANDLING / RENDER TOPBAR & SIDEBAR (syncSelectionUI) / MAIN VIEWS
 - HOME GALLERY VIEW / CHARACTER INFO VIEW / Card View / Single Item Editor + HTML/JSX Split Preview & Read-Only Branch Compare
 - TOKEN MINI-BAR STATUSBAR & POPOVER / DRAG & DROP + ORDERING LOGIC
 - DROPDOWNS & MODALS (openImportModal) / EXPORT & TEXT SERIALIZER / GITHUB SYNC & HISTORY DIFF
@@ -274,14 +274,42 @@
 
     .tree-items { margin-top: 1px; }
     .tree-item {
-      display: flex; align-items: center; gap: 7px; padding: 6px 8px 6px 38px; border-radius: 7px;
-      color: var(--text-secondary); font-size: 13px; cursor: pointer; user-select: none; margin-top: 1px;
+      position: relative; display: flex; align-items: center; gap: 7px; padding: 6px 8px 6px 38px; border-radius: 7px;
+      min-height: 40px;
+      color: var(--text-secondary); font-size: 13px; cursor: pointer;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; margin-top: 1px;
       border-top: 2px solid transparent; border-bottom: 2px solid transparent;
-      transition: background 0.12s ease;
+      transition: background 0.12s ease, transform 0.12s ease;
     }
     .tree-item.pinned-item { padding-left: 10px; }
     .tree-item:hover { background: var(--bg-hover); color: var(--text-main); }
     .tree-item.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+    .tree-item.is-selected { background: var(--accent-soft); color: var(--text-main); }
+    .tree-item.is-pressing { transform: scale(0.985); background: var(--bg-hover); }
+    .tree-item-check-wrap {
+      position: absolute; left: 0; top: 0; bottom: 0; width: 38px;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.12s ease;
+    }
+    .tree-item-check { pointer-events: none; }
+    .tree-item-check-wrap:hover .tree-item-check { border-color: var(--accent); }
+    .tree-item-check-wrap:active .tree-item-check { transform: scale(0.92); }
+    @media (hover: hover) {
+      .tree-item-check-wrap { pointer-events: auto; }
+      .tree-item-check-wrap:hover { opacity: 1; }
+    }
+    .tree.is-selecting .tree-item-check-wrap,
+    .tree-item.is-selected .tree-item-check-wrap { opacity: 1; pointer-events: auto; }
+    .tree-folder-check-wrap {
+      display: none; align-items: center; justify-content: center;
+      width: 24px; height: 24px; margin: -4.5px; flex-shrink: 0; cursor: pointer;
+    }
+    .tree-folder-check { pointer-events: none; }
+    .tree-folder-check-wrap:hover .tree-folder-check:not(:disabled) { border-color: var(--accent); }
+    .tree.is-selecting .tree-folder-check-wrap { display: inline-flex; }
+    .tree.is-selecting .tree-folder-icon { display: none; }
+    .tree.is-selecting .tree-item-more,
+    .tree.is-selecting .tree-folder-actions { display: none; }
     .tree-item-icon { opacity: 0.78; display: inline-flex; flex-shrink: 0; }
     .tree-item-icon.is-filled { opacity: 1; color: var(--text-main); }
     .tree-item.active .tree-item-icon.is-filled { color: var(--accent-text); }
@@ -291,6 +319,67 @@
     .tree-item:hover .tree-item-more, .tree-item.active .tree-item-more { opacity: 1; }
     .tree-item-more:hover { background: var(--bg-app); color: var(--text-main); }
     .code-badge { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: var(--bg-subtle); color: var(--text-muted); font-weight: 500; flex-shrink: 0; }
+
+    /* Custom Rounded-Square Checkbox */
+    .ui-check,
+    .import-folder-row input[type="checkbox"],
+    .import-item-row input[type="checkbox"],
+    .form-check input[type="checkbox"] {
+      appearance: none; -webkit-appearance: none; margin: 0;
+      width: 15px; height: 15px; min-width: 15px; flex-shrink: 0;
+      border-radius: 4.5px; border: 1.5px solid var(--border-strong);
+      background: var(--bg-app); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.1s ease;
+    }
+    .ui-check:hover:not(:disabled),
+    .import-folder-row input[type="checkbox"]:hover:not(:disabled),
+    .import-item-row input[type="checkbox"]:hover:not(:disabled),
+    .form-check input[type="checkbox"]:hover:not(:disabled) { border-color: var(--accent); }
+    .ui-check:active:not(:disabled),
+    .import-folder-row input[type="checkbox"]:active:not(:disabled),
+    .import-item-row input[type="checkbox"]:active:not(:disabled),
+    .form-check input[type="checkbox"]:active:not(:disabled) { transform: scale(0.92); }
+    .ui-check:checked, .ui-check:indeterminate,
+    .import-folder-row input[type="checkbox"]:checked, .import-folder-row input[type="checkbox"]:indeterminate,
+    .import-item-row input[type="checkbox"]:checked,
+    .form-check input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+    .ui-check::after,
+    .import-folder-row input[type="checkbox"]::after,
+    .import-item-row input[type="checkbox"]::after,
+    .form-check input[type="checkbox"]::after { content: ""; display: block; opacity: 0; transition: opacity 0.1s ease; }
+    .ui-check:checked::after,
+    .import-folder-row input[type="checkbox"]:checked::after,
+    .import-item-row input[type="checkbox"]:checked::after,
+    .form-check input[type="checkbox"]:checked::after {
+      width: 4.5px; height: 8px; border: solid #ffffff; border-width: 0 1.9px 1.9px 0;
+      transform: translateY(-1px) rotate(42deg); opacity: 1;
+    }
+    .ui-check:indeterminate::after,
+    .import-folder-row input[type="checkbox"]:indeterminate::after {
+      width: 7px; height: 2px; border-radius: 999px; background: #ffffff; opacity: 1;
+    }
+    .ui-check:focus-visible,
+    .import-folder-row input[type="checkbox"]:focus-visible,
+    .import-item-row input[type="checkbox"]:focus-visible,
+    .form-check input[type="checkbox"]:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent-ring); }
+    .ui-check:disabled,
+    .import-folder-row input[type="checkbox"]:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Sidebar Bulk Action Bar */
+    .sidebar-bulk-bar {
+      padding: 8px 10px; border-top: 1px solid var(--border); background: var(--bg-app);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      flex-shrink: 0; animation: fadeUp 0.14s ease;
+    }
+    .bulk-count {
+      font-size: 12px; font-weight: 650; color: var(--accent-text);
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .bulk-count.empty { color: var(--text-muted); font-weight: 500; }
+    .bulk-actions { display: flex; align-items: center; gap: 4px; }
+    .bulk-del-btn { color: var(--danger); border-color: var(--danger-soft); }
+    .bulk-del-btn:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
 
     .dragging { opacity: 0.42; }
     .drag-over-top { border-top: 2px solid var(--accent) !important; }
@@ -1158,7 +1247,7 @@
       padding: 12px 16px; border-top: 1px solid var(--border); background: var(--bg-sidebar);
       display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
     }
-    .form-row { display: flex; flex-direction: column; gap: 5px; }
+    .form-row { display: flex; flex-direction: column; gap: 5px; flex-shrink: 0; }
     .form-row label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
     .form-input, .form-select {
       height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px;
@@ -1183,14 +1272,15 @@
     .diff-same { color: var(--text-muted); display: block; padding: 1px 10px; }
 
     /* Cross-Work / Branch Import Modal */
-    .import-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .import-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex-shrink: 0; }
     .import-tree {
       border: 1px solid var(--border); border-radius: 8px; background: var(--bg-sidebar);
-      max-height: 290px; overflow-y: auto; padding: 6px;
-      display: flex; flex-direction: column; gap: 4px;
+      max-height: 290px; overflow-y: auto; overscroll-behavior: contain; padding: 6px;
+      display: flex; flex-direction: column; gap: 4px; flex-shrink: 0;
     }
     .import-folder {
-      border: 1px solid var(--border); border-radius: 7px; background: var(--bg-app); overflow: hidden;
+      border: 1px solid var(--border); border-radius: 7px; background: var(--bg-app);
+      overflow: hidden; flex-shrink: 0;
     }
     .import-folder-row {
       display: flex; align-items: center; gap: 7px; padding: 7px 9px;
@@ -1198,10 +1288,6 @@
       user-select: none; cursor: pointer;
     }
     .import-folder-row:hover { background: var(--bg-hover); }
-    .import-folder-row input[type="checkbox"],
-    .import-item-row input[type="checkbox"] {
-      width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0;
-    }
     .import-chev {
       width: 20px; height: 20px; border-radius: 4px; color: var(--text-faint); flex-shrink: 0;
     }
@@ -1394,11 +1480,19 @@
           <button class="btn btn-ghost btn-sm" id="btnImportFrom" type="button" title="다른 작품/분기에서 폴더·항목 가져오기" style="padding:0 6px;"></button>
         </div>
         <div style="display:flex;align-items:center;gap:2px;">
-          <button class="btn btn-ghost btn-sm" id="btnExportCsv" type="button" title="로어북 CSV 내보내기" style="padding:0 6px;"></button>
-          <button class="btn btn-ghost btn-sm" id="btnExportTxt" type="button" title="작품 전체 TXT 내보내기" style="padding:0 6px;"></button>
+          <button class="btn btn-ghost btn-sm" id="btnToggleSelect" type="button" title="항목 다중 선택 모드" aria-pressed="false" style="padding:0 6px;"></button>
+          <button class="btn btn-ghost btn-sm" id="btnSidebarMore" type="button" title="내보내기 및 폴더 메뉴" aria-label="사이드바 더보기 메뉴" style="width:28px;padding:0;"></button>
         </div>
       </div>
       <div class="tree" id="treeContainer"></div>
+      <div class="sidebar-bulk-bar hidden" id="sidebarBulkBar">
+        <span class="bulk-count empty" id="bulkSelectCount">항목 선택</span>
+        <div class="bulk-actions">
+          <button type="button" class="btn btn-xs" id="btnBulkMove" disabled></button>
+          <button type="button" class="btn btn-xs bulk-del-btn" id="btnBulkDelete" disabled></button>
+          <button type="button" class="tree-mini-btn" id="btnBulkCancel" title="선택 취소 (Esc)" aria-label="선택 취소"></button>
+        </div>
+      </div>
     </aside>
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
     <main class="main" id="mainPane"></main>
@@ -1623,7 +1717,8 @@
     banner: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="7" y1="15" x2="13" y2="15"/>', 16),
     importIn: svg('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/>', 13.5),
     columns: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/>', 14),
-    check: svg('<polyline points="20 6 9 17 4 12"/>', 14, 1.9)
+    check: svg('<polyline points="20 6 9 17 4 12"/>', 14, 1.9),
+    checkSquare: svg('<rect x="3" y="3" width="18" height="18" rx="3.5"/><polyline points="8.2 12.2 10.8 14.8 16 9.4"/>', 13.5)
   };
 
   const FOLDER_KINDS = [
@@ -1980,6 +2075,7 @@
     templates: readJsonLS('ps_templates', []),
     defaultTemplateId: localStorage.getItem('ps_default_tpl_id') || '',
     selectedTemplateId: '',
+    selectMode: false, selectedItemIds: new Set(), lastSelectedItemId: null,
     editingCardIds: new Set(), assetCache: new Map(), assetBlobUrlCache: new Map(), imgSquareCache: new Map(), jsxPropsMap: new Map(), compareBranchMap: new Map(), compareItemMap: new Map(),
     deletedQueue: readJsonLS('ps_deleted_queue', []),
     bannerHtml: localStorage.getItem('ps_banner_html') || '',
@@ -2187,6 +2283,7 @@
     const nw = createWorkObject();
     nw._justCreated = true;
     state.works.unshift(nw);
+    clearItemSelection();
     state.activeWorkId = nw.id;
     state.viewMode = 'charInfo';
     if (!isMobile()) state.sidebarCollapsed = false;
@@ -2544,13 +2641,20 @@
     await idb('works', 'delete', w.id);
     if (w.profile?.assetPath) await clearCachedAsset(w.profile.assetPath);
     state.works = state.works.filter(x => x.id !== w.id);
-    if (state.activeWorkId === w.id) state.activeWorkId = state.works[0]?.id || null;
+    if (state.activeWorkId === w.id) { clearItemSelection(); state.activeWorkId = state.works[0]?.id || null; }
     if (!state.works.length || (!isHome() && !state.activeWorkId)) state.viewMode = 'home';
     renderAll();
     toast('로컬에서 삭제했습니다. GitHub 저장 시 원격에도 반영됩니다.');
   }
 
+  function clearItemSelection() {
+    state.selectMode = false;
+    state.selectedItemIds.clear();
+    state.lastSelectedItemId = null;
+  }
+
   function enterWork(workId, mode = 'charInfo') {
+    clearItemSelection();
     state.activeWorkId = workId;
     state.viewMode = mode;
     if (!isMobile()) state.sidebarCollapsed = false;
@@ -3023,8 +3127,11 @@
       btnQuickCharInfo: ICONS.edit,
       btnAddFolder: `${ICONS.plus}<span>폴더</span>`,
       btnImportFrom: `${ICONS.importIn}<span>가져오기</span>`,
-      btnExportCsv: `${ICONS.table}<span>CSV</span>`,
-      btnExportTxt: `${ICONS.download}<span>TXT</span>`,
+      btnToggleSelect: `${ICONS.checkSquare}<span>선택</span>`,
+      btnSidebarMore: ICONS.moreV,
+      btnBulkMove: `${ICONS.move}<span>이동</span>`,
+      btnBulkDelete: `${ICONS.trash}<span>삭제</span>`,
+      btnBulkCancel: ICONS.close,
       closeSettingsIcon: ICONS.close,
       closeHistoryIcon: ICONS.close,
       closeFormIcon: ICONS.close,
@@ -3076,6 +3183,164 @@
     $('btnBranchMenu').innerHTML = `<span style="opacity:0.75;display:inline-flex;">${ICONS.branch}</span><span class="topbar-branch-name">${escHtml(branch?.name || '기본 (공통)')}</span><span class="hide-xs" style="opacity:0.6;display:inline-flex;">${ICONS.chevDown}</span>`;
   }
 
+  const isSelectingItems = () => state.selectMode || state.selectedItemIds.size > 0;
+
+  function pruneSelectedItemIds(branch = getActiveBranch()) {
+    if (!state.selectedItemIds.size) return;
+    const valid = new Set();
+    for (const f of (branch?.folders || [])) for (const it of (f.items || [])) valid.add(it.id);
+    for (const id of [...state.selectedItemIds]) if (!valid.has(id)) state.selectedItemIds.delete(id);
+    if (state.lastSelectedItemId && !valid.has(state.lastSelectedItemId)) state.lastSelectedItemId = null;
+  }
+
+  function syncSelectionUI() {
+    const branch = getActiveBranch();
+    pruneSelectedItemIds(branch);
+    const searching = !!state.searchQuery.trim();
+    const selecting = !searching && isSelectingItems();
+    const count = state.selectedItemIds.size;
+
+    const tree = $('treeContainer');
+    if (tree) {
+      tree.classList.toggle('is-selecting', selecting);
+      tree.querySelectorAll('.tree-item[data-iselect]').forEach(el => {
+        const id = el.dataset.iselect;
+        const sel = !searching && state.selectedItemIds.has(id);
+        el.classList.toggle('is-selected', sel);
+        el.draggable = !selecting;
+        const cb = el.querySelector('.tree-item-check');
+        if (cb) cb.checked = sel;
+      });
+      tree.querySelectorAll('.tree-folder-row[data-ftoggle]').forEach(el => {
+        el.draggable = !selecting;
+        const cb = el.querySelector('.tree-folder-check');
+        if (!cb) return;
+        const f = branch?.folders.find(x => x.id === el.dataset.ftoggle);
+        const total = f?.items?.length || 0;
+        const picked = total ? f.items.filter(it => state.selectedItemIds.has(it.id)).length : 0;
+        cb.disabled = total === 0;
+        cb.checked = total > 0 && picked === total;
+        cb.indeterminate = picked > 0 && picked < total;
+      });
+    }
+
+    const selBtn = $('btnToggleSelect');
+    if (selBtn) {
+      selBtn.classList.toggle('btn-accent-soft', selecting);
+      selBtn.classList.toggle('btn-ghost', !selecting);
+      selBtn.setAttribute('aria-pressed', selecting ? 'true' : 'false');
+    }
+
+    const bar = $('sidebarBulkBar');
+    if (bar) {
+      bar.classList.toggle('hidden', !selecting || isHome());
+      const cntEl = $('bulkSelectCount');
+      if (cntEl) {
+        cntEl.textContent = count ? `${count}개 선택` : '항목 선택';
+        cntEl.classList.toggle('empty', count === 0);
+      }
+      if ($('btnBulkMove')) $('btnBulkMove').disabled = count === 0;
+      if ($('btnBulkDelete')) $('btnBulkDelete').disabled = count === 0;
+    }
+  }
+
+  function toggleItemSelection(itemId, { shift = false } = {}) {
+    const branch = getActiveBranch();
+    if (!branch) return;
+    if (shift && state.lastSelectedItemId && state.lastSelectedItemId !== itemId) {
+      const visibleIds = [...$('treeContainer').querySelectorAll('.tree-item[data-iselect]')].map(el => el.dataset.iselect);
+      const a = visibleIds.indexOf(state.lastSelectedItemId);
+      const b = visibleIds.indexOf(itemId);
+      if (a >= 0 && b >= 0) {
+        const add = !state.selectedItemIds.has(itemId);
+        const [lo, hi] = a < b ? [a, b] : [b, a];
+        for (let i = lo; i <= hi; i++) {
+          if (add) state.selectedItemIds.add(visibleIds[i]);
+          else state.selectedItemIds.delete(visibleIds[i]);
+        }
+        state.lastSelectedItemId = itemId;
+        syncSelectionUI();
+        return;
+      }
+    }
+    if (state.selectedItemIds.has(itemId)) state.selectedItemIds.delete(itemId);
+    else state.selectedItemIds.add(itemId);
+    state.lastSelectedItemId = itemId;
+    syncSelectionUI();
+  }
+
+  function toggleFolderSelection(folderId) {
+    const f = getActiveBranch()?.folders.find(x => x.id === folderId);
+    if (!f?.items?.length) return;
+    const allSelected = f.items.every(it => state.selectedItemIds.has(it.id));
+    for (const it of f.items) {
+      if (allSelected) state.selectedItemIds.delete(it.id);
+      else state.selectedItemIds.add(it.id);
+    }
+    state.lastSelectedItemId = null;
+    syncSelectionUI();
+  }
+
+  function bulkMoveSelectedItems() {
+    const work = getActiveWork(), branch = getActiveBranch(work);
+    if (!work || !branch) return;
+    pruneSelectedItemIds(branch);
+    const picked = [];
+    for (const f of branch.folders) {
+      for (const it of f.items) {
+        if (state.selectedItemIds.has(it.id)) picked.push({ folder: f, item: it });
+      }
+    }
+    if (!picked.length) return;
+    if (branch.folders.length < 2) return toast('이동할 다른 폴더가 없습니다.');
+    const defaultDst = branch.folders.find(f => f.id !== picked[0].folder.id)?.id || branch.folders[0].id;
+    openSimpleFormModal(`선택한 ${picked.length}개 항목 이동`, [{
+      id: 'target', label: '이동할 폴더 선택', type: 'select',
+      value: defaultDst,
+      options: branch.folders.map(f => ({ value: f.id, label: f.name }))
+    }], ({ target }) => {
+      const dst = branch.folders.find(f => f.id === target);
+      if (!dst) return;
+      let movedCnt = 0;
+      for (const { folder, item } of picked) {
+        if (folder.id !== dst.id && moveItem(branch, folder.id, item.id, dst.id)) movedCnt++;
+      }
+      clearItemSelection();
+      if (!movedCnt) {
+        syncSelectionUI();
+        return toast('이미 선택한 폴더에 있는 항목입니다.');
+      }
+      scheduleWorkSave(work);
+      renderSidebar();
+      renderStatusbar();
+      if (state.viewMode !== 'charInfo') renderMain();
+      toast(`'${dst.name}' 폴더로 ${movedCnt}개 항목을 이동했습니다.`);
+    });
+  }
+
+  async function bulkDeleteSelectedItems() {
+    const work = getActiveWork(), branch = getActiveBranch(work);
+    if (!work || !branch) return;
+    pruneSelectedItemIds(branch);
+    const ids = new Set(state.selectedItemIds);
+    const count = ids.size;
+    if (!count) return;
+    if (!confirm(`선택한 ${count}개 항목을 삭제할까요?\n(삭제 직전 상태는 로컬 스냅샷에 자동 백업됩니다.)`)) return;
+    await saveLocalSnapshot(work, `일괄 삭제 직전 백업 (${count}개)`);
+    for (const f of branch.folders) {
+      f.items = f.items.filter(it => !ids.has(it.id));
+    }
+    for (const id of ids) state.editingCardIds.delete(id);
+    if (ids.has(state.activeItemId)) {
+      state.activeItemId = null;
+      if (state.viewMode === 'editor') state.viewMode = 'charInfo';
+    }
+    clearItemSelection();
+    scheduleWorkSave(work);
+    renderAll();
+    toast(`${count}개 항목을 삭제했습니다. (스냅샷 백업 완료)`);
+  }
+
   function renderSidebar() {
     const sb = $('sidebar');
     sb.classList.toggle('hidden', isHome());
@@ -3092,6 +3357,7 @@
       : '<span class="tag-chip">#태그 없음</span>';
 
     const container = $('treeContainer');
+    const prevTreeScroll = container.scrollTop;
     const q = state.searchQuery.trim().toLowerCase();
 
     if (q) {
@@ -3118,10 +3384,14 @@
               <div class="search-hit-snippet">${escHtml(snippet || '(제목 일치)')}</div>
             </div>`).join('')}</div>`
         : `<div style="padding:20px;text-align:center;color:var(--text-faint);font-size:12px;">"${escHtml(state.searchQuery.trim())}"에 해당하는 검색 결과가 없습니다.</div>`;
+      syncSelectionUI();
       return;
     }
 
-    if (!work || !branch) { container.innerHTML = ''; return; }
+    if (!work || !branch) { container.innerHTML = ''; syncSelectionUI(); return; }
+
+    pruneSelectedItemIds(branch);
+    const selecting = isSelectingItems();
 
     container.innerHTML = `
       <div class="tree-pinned">
@@ -3142,8 +3412,11 @@
         const isCardActive = cardType && state.viewMode === cardType && state.activeFolderId === f.id;
         return `
           <div class="tree-folder" data-folder-wrap="${f.id}">
-            <div class="tree-folder-row ${isCardActive ? 'active-view' : ''}" draggable="true" data-ftoggle="${f.id}">
+            <div class="tree-folder-row ${isCardActive ? 'active-view' : ''}" draggable="${selecting ? 'false' : 'true'}" data-ftoggle="${f.id}">
               <span class="tree-chevron">${f.collapsed ? ICONS.chevRight : ICONS.chevDown}</span>
+              <span class="tree-folder-check-wrap" data-fcheck="${f.id}">
+                <input type="checkbox" class="ui-check tree-folder-check" tabindex="-1" aria-label="${escHtml(f.name)} 전체 선택" />
+              </span>
               <span class="tree-folder-icon ${fCounted ? 'is-filled' : ''}">${fIcon}</span>
               <span class="tree-folder-name">${escHtml(f.name)}</span>
               ${f.kind === 'code' && !fCounted ? '<span class="code-badge">제외</span>' : ''}
@@ -3155,11 +3428,15 @@
             </div>
             ${f.collapsed ? '' : `<div class="tree-items">${f.items.map(it => {
               const active = state.viewMode === 'editor' && state.activeItemId === it.id;
+              const selected = state.selectedItemIds.has(it.id);
               const alwaysLore = isAlwaysLore(f, it);
               const itIcon = isItemCode(it) ? ICONS.code : (f.kind === 'lorebook' || it.type === 'lorebook') ? (alwaysLore ? ICONS.bookFilled : ICONS.book) : ICONS.file;
               const len = (it.content || '').length;
               return `
-                <div class="tree-item ${active ? 'active' : ''}" draggable="true" data-iselect="${it.id}" data-fid="${f.id}">
+                <div class="tree-item ${active ? 'active' : ''} ${selected ? 'is-selected' : ''}" draggable="${selecting ? 'false' : 'true'}" data-iselect="${it.id}" data-fid="${f.id}">
+                  <span class="tree-item-check-wrap" data-icheck="${it.id}">
+                    <input type="checkbox" class="ui-check tree-item-check" tabindex="-1" ${selected ? 'checked' : ''} aria-label="${escHtml(it.title)} 선택" />
+                  </span>
                   <span class="tree-item-icon ${alwaysLore ? 'is-filled' : ''}"${alwaysLore ? ' title="상시 발동 로어북"' : ''}>${itIcon}</span>
                   <span class="tree-item-title">${escHtml(it.title)}</span>
                   ${len ? `<span class="tree-item-meta">${fmtNum(len)}</span>` : ''}
@@ -3168,6 +3445,9 @@
             }).join('')}</div>`}
           </div>`;
       }).join('')}`;
+
+    container.scrollTop = prevTreeScroll;
+    syncSelectionUI();
   }
 
   /* ================= MAIN VIEWS ================= */
@@ -3888,6 +4168,7 @@
       if (!confirm(`현재 분기('${branch.name}')의 모든 폴더와 항목을\n'${target.name}' 구조로 덮어씌울까요?\n\n(덮어쓰기 전 현재 상태는 로컬 스냅샷에 자동 백업됩니다.)`)) return;
       await saveLocalSnapshot(work, `템플릿 덮어쓰기 직전 백업 (${branch.name})`);
       branch.folders = cloneFoldersFresh(target.folders);
+      clearItemSelection();
       state.activeFolderId = null;
       state.activeItemId = null;
       scheduleWorkSave(work);
@@ -4384,6 +4665,7 @@
           if (!cmpBranch || !curCmpFolder || !curCmpItem) return;
           const prevBrId = activeBranch?.id;
           if (prevBrId) state.compareBranchMap.set(work.id, prevBrId);
+          clearItemSelection();
           work.activeBranchId = cmpBranch.id;
           state.activeFolderId = curCmpFolder.id;
           state.activeItemId = curCmpItem.id;
@@ -4879,7 +5161,7 @@
     const isAfterMid = (el, y) => { const r = el.getBoundingClientRect(); return y > r.top + r.height / 2; };
 
     tree.addEventListener('dragstart', (e) => {
-      if (state.searchQuery.trim()) return e.preventDefault();
+      if (state.searchQuery.trim() || isSelectingItems()) return e.preventDefault();
       const itemEl = e.target.closest('.tree-item[data-iselect]');
       const folderEl = e.target.closest('.tree-folder-row[data-ftoggle]');
       if (itemEl) {
@@ -4980,7 +5262,7 @@
       <button class="dd-item" id="ddDeleteWork" style="color:var(--danger);"><span>현재 작품 삭제</span>${ICONS.trash}</button>`);
 
     menu.querySelectorAll('[data-pick-work]').forEach(b => { b.onclick = () => enterWork(b.dataset.pickWork, 'charInfo'); });
-    menu.querySelector('#ddGoHome').onclick = () => { closeDropdown(); state.viewMode = 'home'; renderAll(); };
+    menu.querySelector('#ddGoHome').onclick = () => { closeDropdown(); clearItemSelection(); state.viewMode = 'home'; renderAll(); };
     menu.querySelector('#ddNewWork').onclick = async () => { closeDropdown(); await createAndOpenNewWork(); };
     menu.querySelector('#ddDeleteWork').onclick = async () => { closeDropdown(); const w = getActiveWork(); if (w) await deleteWorkById(w.id); };
   }
@@ -5000,14 +5282,14 @@
       ${work.branches.length > 1 ? `<button class="dd-item" id="ddDelBranch" style="color:var(--danger);"><span>현재 분기 삭제</span>${ICONS.trash}</button>` : ''}`);
 
     menu.querySelectorAll('[data-pick-br]').forEach(b => {
-      b.onclick = () => { work.activeBranchId = b.dataset.pickBr; state.viewMode = 'charInfo'; scheduleWorkSave(work); closeDropdown(); renderAll(); };
+      b.onclick = () => { clearItemSelection(); work.activeBranchId = b.dataset.pickBr; state.viewMode = 'charInfo'; scheduleWorkSave(work); closeDropdown(); renderAll(); };
     });
     menu.querySelector('#ddAddBranch').onclick = () => {
       closeDropdown();
       openSimpleFormModal('새 플랫폼 분기 추가', [{ id: 'name', label: '플랫폼/버전 이름', placeholder: '예: 리루챗, 티팟, 커스텀' }], ({ name }) => {
         if (!name.trim()) return;
         const nb = { id: uid('br'), name: name.trim(), folders: clone(getActiveBranch(work).folders) };
-        work.branches.push(nb); work.activeBranchId = nb.id;
+        clearItemSelection(); work.branches.push(nb); work.activeBranchId = nb.id;
         scheduleWorkSave(work); renderAll();
         toast(`'${nb.name}' 분기를 생성했습니다.`);
       });
@@ -5026,10 +5308,34 @@
       closeDropdown();
       const cur = getActiveBranch(work);
       if (!confirm(`'${cur.name}' 분기를 삭제할까요?`)) return;
+      clearItemSelection();
       work.branches = work.branches.filter(b => b.id !== cur.id);
       work.activeBranchId = work.branches[0].id;
       state.viewMode = 'charInfo';
       scheduleWorkSave(work); renderAll();
+    };
+  }
+
+  function openSidebarMoreMenu(anchor) {
+    const work = getActiveWork(), branch = getActiveBranch(work);
+    if (!work || !branch) return;
+    const allCollapsed = branch.folders.length > 0 && branch.folders.every(f => f.collapsed);
+    const menu = showDropdown(anchor, `
+      <div class="dd-label">내보내기</div>
+      <button class="dd-item" id="smExportCsv"><span>로어북 CSV 내보내기</span>${ICONS.table}</button>
+      <button class="dd-item" id="smExportTxt"><span>작품 전체 TXT 내보내기</span>${ICONS.download}</button>
+      <div class="dd-sep"></div>
+      <div class="dd-label">폴더 정리</div>
+      <button class="dd-item" id="smToggleFolders"><span>${allCollapsed ? '폴더 모두 펼치기' : '폴더 모두 접기'}</span>${allCollapsed ? ICONS.chevDown : ICONS.chevRight}</button>`);
+
+    menu.querySelector('#smExportCsv').onclick = () => { closeDropdown(); exportLorebookCsv(work); };
+    menu.querySelector('#smExportTxt').onclick = () => { closeDropdown(); exportWorkTxt(work); };
+    menu.querySelector('#smToggleFolders').onclick = () => {
+      closeDropdown();
+      const next = !allCollapsed;
+      branch.folders.forEach(f => { f.collapsed = next; });
+      scheduleWorkSave(work, false, false);
+      renderSidebar();
     };
   }
 
@@ -6325,7 +6631,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
 
   function bindGlobalEvents() {
     $('btnToggleSidebar').onclick = () => { state.sidebarCollapsed = !state.sidebarCollapsed; renderSidebar(); };
-    $('btnGoHome').onclick = () => { state.viewMode = 'home'; closeDropdown(); closeTokenPopover(); renderAll(); };
+    $('btnGoHome').onclick = () => { clearItemSelection(); state.viewMode = 'home'; closeDropdown(); closeTokenPopover(); renderAll(); };
     $('sidebarBackdrop').onclick = () => { state.sidebarCollapsed = true; renderSidebar(); };
     $('btnWorkMenu').onclick = (e) => { e.stopPropagation(); toggleDropdown(e.currentTarget, openWorkMenu); };
     $('btnBranchMenu').onclick = (e) => { e.stopPropagation(); toggleDropdown(e.currentTarget, openBranchMenu); };
@@ -6438,7 +6744,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     };
 
     // Sidebar Search & Controls
-    $('searchInput').oninput = (e) => { state.searchQuery = e.target.value; renderSidebar(); };
+    $('searchInput').oninput = (e) => { state.searchQuery = e.target.value; if (state.searchQuery.trim() && isSelectingItems()) clearItemSelection(); renderSidebar(); };
     $('btnClearSearch').onclick = () => { state.searchQuery = $('searchInput').value = ''; renderSidebar(); $('searchInput').focus(); };
     $('segCurrent').onclick = () => { state.searchScope = 'current'; renderSidebar(); };
     $('segAll').onclick = () => { state.searchScope = 'all'; renderSidebar(); };
@@ -6457,19 +6763,86 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
       });
     };
 
-    $('btnExportCsv').onclick = () => { const w = getActiveWork(); if (w) exportLorebookCsv(w); };
-    $('btnExportTxt').onclick = () => { const w = getActiveWork(); if (w) exportWorkTxt(w); };
+    $('btnToggleSelect').onclick = () => {
+      if (state.searchQuery.trim()) { state.searchQuery = $('searchInput').value = ''; }
+      if (isSelectingItems()) clearItemSelection();
+      else state.selectMode = true;
+      renderSidebar();
+    };
+    $('btnSidebarMore').onclick = (e) => { e.stopPropagation(); toggleDropdown(e.currentTarget, openSidebarMoreMenu); };
+    $('btnBulkMove').onclick = bulkMoveSelectedItems;
+    $('btnBulkDelete').onclick = bulkDeleteSelectedItems;
+    $('btnBulkCancel').onclick = () => { clearItemSelection(); syncSelectionUI(); };
+
+    // Touch Long-Press on Sidebar Items to Enter Multi-Select
+    let suppressTreeClickUntil = 0;
+    (() => {
+      const tree = $('treeContainer');
+      let lpTimer = null, pressingEl = null, sx = 0, sy = 0;
+      const cancelLp = () => {
+        if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+        if (pressingEl) { pressingEl.classList.remove('is-pressing'); pressingEl = null; }
+      };
+      tree.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' || state.searchQuery.trim()) return;
+        if (e.target.closest('button[data-act]') || e.target.closest('[data-icheck]')) return;
+        const row = e.target.closest('.tree-item[data-iselect]');
+        if (!row) return;
+        cancelLp();
+        pressingEl = row; sx = e.clientX; sy = e.clientY;
+        row.classList.add('is-pressing');
+        lpTimer = setTimeout(() => {
+          lpTimer = null;
+          suppressTreeClickUntil = Date.now() + 450;
+          const id = row.dataset.iselect;
+          row.classList.remove('is-pressing');
+          pressingEl = null;
+          navigator.vibrate?.(12);
+          state.selectMode = true;
+          if (!state.selectedItemIds.has(id)) state.selectedItemIds.add(id);
+          state.lastSelectedItemId = id;
+          syncSelectionUI();
+        }, 420);
+      });
+      tree.addEventListener('pointermove', (e) => {
+        if (lpTimer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancelLp();
+      });
+      tree.addEventListener('pointerup', cancelLp);
+      tree.addEventListener('pointercancel', cancelLp);
+      tree.addEventListener('pointerleave', cancelLp);
+      tree.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('.tree-item[data-iselect]') && (isTouchDevice() || isSelectingItems())) e.preventDefault();
+      });
+    })();
 
     // Delegated Sidebar Tree Events
     $('treeContainer').onclick = (e) => {
+      if (Date.now() < suppressTreeClickUntil) { e.preventDefault(); e.stopPropagation(); return; }
       const work = getActiveWork(), branch = getActiveBranch(work);
       const hit = e.target.closest('.search-hit');
       if (hit) {
+        clearItemSelection();
         state.activeWorkId = hit.dataset.w; state.activeFolderId = hit.dataset.f; state.activeItemId = hit.dataset.i;
         state.viewMode = 'editor'; closeSidebarOnMobile(); return renderAll();
       }
       if (e.target.closest('#navCharInfo')) { state.viewMode = 'charInfo'; closeSidebarOnMobile(); return renderAll(); }
       if (!work || !branch) return;
+
+      const chkWrap = e.target.closest('[data-icheck]');
+      if (chkWrap) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleItemSelection(chkWrap.dataset.icheck, { shift: e.shiftKey });
+        return;
+      }
+
+      const fChkWrap = e.target.closest('[data-fcheck]');
+      if (fChkWrap) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleFolderSelection(fChkWrap.dataset.fcheck);
+        return;
+      }
 
       const btn = e.target.closest('button[data-act]');
       if (btn) {
@@ -6498,6 +6871,10 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
       }
       const iRow = e.target.closest('[data-iselect]');
       if (iRow) {
+        if (isSelectingItems()) {
+          toggleItemSelection(iRow.dataset.iselect, { shift: e.shiftKey });
+          return;
+        }
         state.activeFolderId = iRow.dataset.fid; state.activeItemId = iRow.dataset.iselect;
         state.viewMode = 'editor'; closeSidebarOnMobile(); renderAll();
       }
@@ -6530,6 +6907,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
         if (w) { await idb('works', 'put', w); await saveLocalSnapshot(w, '로컬 스냅샷 저장 (Ctrl+S)'); toast('로컬 스냅샷이 저장되었습니다.'); }
       } else if (e.key === 'Escape') {
         if (state.viewMode === 'editor' && state.showEditorFind && editorFindCtrl) editorFindCtrl.close();
+        if (isSelectingItems()) { clearItemSelection(); syncSelectionUI(); }
         closeDropdown(); closeTokenPopover(); closeQuickDock();
         document.querySelectorAll('.modal-backdrop.open').forEach(m => toggleModal(m.id, false));
       }
