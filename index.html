@@ -6,7 +6,7 @@
 
 [CSS]
 - Core: Layout, Buttons, Workspace, Sidebar(+DnD, Multi-Select, Bulk Bar, Search), Custom Checkbox, Main Content
-- Home: Gallery Grid/Cards, Badges, Vertical(1:1.6), Stealth Mode, Banner, Shortcuts Dock
+- Home: Gallery Grid/Cards, Badges, Vertical(1:1.6), Stealth Mode, Banner, Shortcuts Dock (Home/Work)
 - Workspace: Lorebook Keyword Bar, Find & Replace, Editor & Split Preview, Branch Split Compare, CodeMirror, CharInfo, Card Views & Markdown
 - UI/Etc: Token Mini-Bar & Popover, Dropdowns/Accent, Modals, History & Diff, Cross-Work / Branch Import, Toast, Responsive
 
@@ -444,6 +444,9 @@
     .topbar:not(.in-work) .brand-p-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
     .topbar:not(.in-work) .brand-p-btn:active { transform: scale(0.94); }
     .topbar:not(.in-work) .brand-p-btn.is-open { box-shadow: 0 0 0 3px var(--accent-ring), 0 6px 14px var(--accent-ring); }
+    .topbar.in-work .work-dock-btn.is-open {
+      background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-border);
+    }
 
     /* Quick Shortcuts Vertical Glass Dock */
     .quick-dock {
@@ -463,6 +466,9 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 0 0 0.5px rgba(15, 23, 42, 0.05);
       transform-origin: top center;
       animation: qdTrayIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    .quick-dock.in-work .qd-tray {
+      backdrop-filter: blur(14px) saturate(170%); -webkit-backdrop-filter: blur(14px) saturate(170%);
     }
     [data-theme="dark"] .qd-tray {
       background: linear-gradient(180deg, rgba(34, 39, 48, 0.76) 0%, rgba(24, 28, 35, 0.62) 100%);
@@ -1443,7 +1449,7 @@
   <header class="topbar" id="topbar">
     <div class="topbar-left">
       <button class="btn btn-ghost btn-icon" id="btnToggleSidebar" title="사이드바 접기/열기" aria-label="사이드바 토글"></button>
-      <button class="btn btn-ghost btn-icon" id="btnGoHome" title="작품 홈 갤러리로 이동" aria-label="홈"></button>
+      <button type="button" class="btn btn-ghost btn-icon work-dock-btn" id="btnWorkQuickDock" title="바로가기 및 홈 갤러리" aria-label="바로가기 및 홈 열기/닫기" aria-expanded="false"></button>
       <span class="brand-title hidden" id="homeBrandTitle"><button type="button" class="brand-p-btn" id="btnQuickDock" title="자주 가는 사이트 바로가기" aria-label="바로가기 열기/닫기" aria-expanded="false">P</button><span>프롬프트 아카이브 스튜디오</span></span>
       <div class="dropdown-wrap" id="wrapWorkMenu"><button class="btn" id="btnWorkMenu" title="작품 전환 및 관리"></button></div>
       <div class="dropdown-wrap" id="wrapBranchMenu"><button class="btn" id="btnBranchMenu" title="플랫폼 버전 분기 전환 및 관리"></button></div>
@@ -1669,6 +1675,7 @@
   const ICONS = {
     sidebar: svg('<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/>', 17),
     home: svg('<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9 21v-6h6v6"/>', 16),
+    quickDock: svg('<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M9.5 16.5V7.75h3.3a2.65 2.65 0 0 1 0 5.3H9.5"/>', 17),
     pin: svg('<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 1 1 0 0 0 1-1V4a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v1a1 1 0 0 0 1 1 1 1 0 0 1 1 1z"/>', 13, 2),
     user: svg('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'),
     branch: svg('<line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>', 13, 1.8),
@@ -1733,7 +1740,7 @@
   ];
 
   const TOKEN_SEG_COLORS = ['var(--seg-0)', '#fb923c', '#a855f7', '#3b82f6', '#10b981', '#ec4899', '#eab308', '#14b8a6'];
-  const WORK_TOPBAR_IDS = ['btnToggleSidebar', 'btnGoHome', 'wrapWorkMenu', 'wrapBranchMenu', 'btnHistory', 'btnGitSave'];
+  const WORK_TOPBAR_IDS = ['btnToggleSidebar', 'btnWorkQuickDock', 'wrapWorkMenu', 'wrapBranchMenu', 'btnHistory', 'btnGitSave'];
   const CFG_TEXT_MAP = [['cfgOwner', 'owner'], ['cfgRepo', 'repo'], ['cfgBranch', 'branch'], ['cfgToken', 'token']];
   const BUILTIN_TPL_ID = '__builtin__';
 
@@ -3116,7 +3123,7 @@
   function initStaticUI() {
     Object.entries({
       btnToggleSidebar: ICONS.sidebar,
-      btnGoHome: ICONS.home,
+      btnWorkQuickDock: ICONS.quickDock,
       btnHistory: `${ICONS.history}<span class="hide-xs">이전 작업내역</span>`,
       btnTopBanner: ICONS.banner,
       btnTopNewWork: `${ICONS.plus}<span>새 작품</span>`,
@@ -3127,7 +3134,7 @@
       btnQuickCharInfo: ICONS.edit,
       btnAddFolder: `${ICONS.plus}<span>폴더</span>`,
       btnImportFrom: `${ICONS.importIn}<span>가져오기</span>`,
-      btnToggleSelect: `${ICONS.checkSquare}<span>선택</span>`,
+      btnToggleSelect: `${ICONS.checkSquare}`,
       btnSidebarMore: ICONS.moreV,
       btnBulkMove: `${ICONS.move}<span>이동</span>`,
       btnBulkDelete: `${ICONS.trash}<span>삭제</span>`,
@@ -3161,7 +3168,8 @@
     $('btnTopBanner').classList.toggle('hidden', !home);
     $('btnTopBanner').classList.toggle('has-banner', !!state.bannerHtml.trim());
     $('btnTopNewWork').classList.toggle('hidden', !home);
-    if (!home) closeQuickDock();
+    if (renderTopbar._prevHome !== undefined && renderTopbar._prevHome !== home) closeQuickDock();
+    renderTopbar._prevHome = home;
     updateTopbarStatusDot();
     if (home) return;
 
@@ -5262,7 +5270,7 @@
       <button class="dd-item" id="ddDeleteWork" style="color:var(--danger);"><span>현재 작품 삭제</span>${ICONS.trash}</button>`);
 
     menu.querySelectorAll('[data-pick-work]').forEach(b => { b.onclick = () => enterWork(b.dataset.pickWork, 'charInfo'); });
-    menu.querySelector('#ddGoHome').onclick = () => { closeDropdown(); clearItemSelection(); state.viewMode = 'home'; renderAll(); };
+    menu.querySelector('#ddGoHome').onclick = () => { closeDropdown(); closeQuickDock(); clearItemSelection(); state.viewMode = 'home'; renderAll(); };
     menu.querySelector('#ddNewWork').onclick = async () => { closeDropdown(); await createAndOpenNewWork(); };
     menu.querySelector('#ddDeleteWork').onclick = async () => { closeDropdown(); const w = getActiveWork(); if (w) await deleteWorkById(w.id); };
   }
@@ -6155,12 +6163,16 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     }
   }
 
+  const getQuickDockTrigger = () => (isHome() ? $('btnQuickDock') : $('btnWorkQuickDock'));
+
   function closeQuickDock() {
     if (!state.quickDockOpen && !$('quickDockRoot').innerHTML) return;
     state.quickDockOpen = false;
     $('quickDockRoot').innerHTML = '';
-    const btn = $('btnQuickDock');
-    if (btn) { btn.classList.remove('is-open'); btn.setAttribute('aria-expanded', 'false'); }
+    ['btnQuickDock', 'btnWorkQuickDock'].forEach(id => {
+      const b = $(id);
+      if (b) { b.classList.remove('is-open'); b.setAttribute('aria-expanded', 'false'); }
+    });
   }
 
   function openQuickLinkModal(editItem = null) {
@@ -6226,8 +6238,9 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
   }
 
   function renderQuickDock(animate = true) {
-    const btn = $('btnQuickDock');
-    if (!btn || !isHome()) return closeQuickDock();
+    const home = isHome();
+    const btn = getQuickDockTrigger();
+    if (!btn || btn.classList.contains('hidden')) return closeQuickDock();
     state.quickDockOpen = true;
     btn.classList.add('is-open');
     btn.setAttribute('aria-expanded', 'true');
@@ -6236,18 +6249,25 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     const trayW = window.innerWidth <= 680 ? 46 : 50;
     const left = Math.max(8, Math.round(r.left + (r.width - trayW) / 2));
     const top = Math.round(r.bottom + 8);
+    const idxOffset = home ? 0 : 1;
 
     const root = $('quickDockRoot');
     root.innerHTML = `
-      <div class="quick-dock ${animate ? '' : 'no-anim'}" id="quickDock" style="left:${left}px;top:${top}px;">
+      <div class="quick-dock ${home ? '' : 'in-work'} ${animate ? '' : 'no-anim'}" id="quickDock" style="left:${left}px;top:${top}px;">
         <div class="qd-tray">
+          ${home ? '' : `
+            <button type="button" class="qd-item qd-home" id="btnQuickHome" style="--i:0;" aria-label="작품 홈 갤러리로 이동">
+              ${ICONS.home}
+              <span class="qd-tip">홈 갤러리</span>
+            </button>
+            <div class="qd-sep" aria-hidden="true"></div>`}
           ${state.quickLinks.map((lnk, i) => `
-            <button type="button" class="qd-item" style="--i:${i};" data-qid="${escHtml(lnk.id)}" aria-label="${escHtml(lnk.title)}">
+            <button type="button" class="qd-item" style="--i:${i + idxOffset};" data-qid="${escHtml(lnk.id)}" aria-label="${escHtml(lnk.title)}">
               ${getShortcutIconHtml(lnk)}
               <span class="qd-tip">${escHtml(lnk.title)}</span>
             </button>`).join('')}
           ${state.quickLinks.length ? '<div class="qd-sep" aria-hidden="true"></div>' : ''}
-          <button type="button" class="qd-item qd-add" id="btnQuickAdd" style="--i:${state.quickLinks.length};" aria-label="바로가기 추가">
+          <button type="button" class="qd-item qd-add" id="btnQuickAdd" style="--i:${state.quickLinks.length + idxOffset};" aria-label="바로가기 추가">
             ${ICONS.plus}
             <span class="qd-tip">바로가기 추가</span>
           </button>
@@ -6299,6 +6319,13 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     });
     dock.onclick = (e) => {
       if (Date.now() < suppressClickUntil) { e.stopPropagation(); return; }
+      if (e.target.closest('#btnQuickHome')) {
+        e.stopPropagation();
+        clearItemSelection();
+        state.viewMode = 'home';
+        closeDropdown(); closeTokenPopover(); closeQuickDock();
+        return renderAll();
+      }
       if (e.target.closest('#btnQuickAdd')) { e.stopPropagation(); closeDropdown(); return openQuickLinkModal(); }
       const el = e.target.closest('[data-qid]');
       if (!el) return;
@@ -6630,17 +6657,18 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
   function renderAll() { renderTopbar(); renderSidebar(); renderMain(); }
 
   function bindGlobalEvents() {
-    $('btnToggleSidebar').onclick = () => { state.sidebarCollapsed = !state.sidebarCollapsed; renderSidebar(); };
-    $('btnGoHome').onclick = () => { clearItemSelection(); state.viewMode = 'home'; closeDropdown(); closeTokenPopover(); renderAll(); };
-    $('sidebarBackdrop').onclick = () => { state.sidebarCollapsed = true; renderSidebar(); };
-    $('btnWorkMenu').onclick = (e) => { e.stopPropagation(); toggleDropdown(e.currentTarget, openWorkMenu); };
-    $('btnBranchMenu').onclick = (e) => { e.stopPropagation(); toggleDropdown(e.currentTarget, openBranchMenu); };
-    $('btnQuickDock').onclick = (e) => {
+    const toggleQuickDock = (e) => {
       e.stopPropagation();
-      closeDropdown();
+      closeDropdown(); closeTokenPopover();
       if (state.quickDockOpen) closeQuickDock();
       else renderQuickDock(true);
     };
+    $('btnToggleSidebar').onclick = () => { closeQuickDock(); state.sidebarCollapsed = !state.sidebarCollapsed; renderSidebar(); };
+    $('btnWorkQuickDock').onclick = toggleQuickDock;
+    $('sidebarBackdrop').onclick = () => { state.sidebarCollapsed = true; renderSidebar(); };
+    $('btnWorkMenu').onclick = (e) => { e.stopPropagation(); closeQuickDock(); toggleDropdown(e.currentTarget, openWorkMenu); };
+    $('btnBranchMenu').onclick = (e) => { e.stopPropagation(); closeQuickDock(); toggleDropdown(e.currentTarget, openBranchMenu); };
+    $('btnQuickDock').onclick = toggleQuickDock;
     $('btnTopBanner').onclick = () => { closeQuickDock(); openBannerModal(); };
     $('btnSaveBanner').onclick = async () => {
       const nextHtml = $('bannerCodeInput').value;
@@ -6668,6 +6696,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     $('btnTopNewWork').onclick = createAndOpenNewWork;
     $('btnTopMenu').onclick = (e) => { e.stopPropagation(); closeQuickDock(); toggleDropdown(e.currentTarget, openTopMenu); };
     $('btnHistory').onclick = () => {
+      closeQuickDock();
       if ($('modalHistory').classList.contains('open')) toggleModal('modalHistory', false);
       else openHistoryModal();
     };
@@ -6675,6 +6704,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
 
     $('statusbar').onclick = (e) => {
       e.stopPropagation();
+      closeQuickDock();
       state.showTokenPopover = !state.showTokenPopover;
       if (state.showTokenPopover) renderStatusbar(); else closeTokenPopover();
     };
@@ -6888,8 +6918,9 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.dropdown-menu')) closeDropdown();
       if (!e.target.closest('#tokenPopoverRoot') && !e.target.closest('#statusbar')) closeTokenPopover();
-      if (state.quickDockOpen && !e.target.closest('.qd-tray') && !e.target.closest('#btnQuickDock') && !e.target.closest('.dropdown-menu') && !e.target.closest('.modal-backdrop')) closeQuickDock();
+      if (state.quickDockOpen && !e.target.closest('.qd-tray') && !e.target.closest('#btnQuickDock') && !e.target.closest('#btnWorkQuickDock') && !e.target.closest('.dropdown-menu') && !e.target.closest('.modal-backdrop')) closeQuickDock();
     });
+    $('topbar').querySelector('.topbar-left')?.addEventListener('scroll', () => { if (state.quickDockOpen && !isHome()) renderQuickDock(false); }, { passive: true });
     window.addEventListener('resize', () => { if (state.quickDockOpen) renderQuickDock(false); });
     document.addEventListener('keydown', async (e) => {
       const mod = e.ctrlKey || e.metaKey;
