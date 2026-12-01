@@ -1,5 +1,5 @@
 <!--
-=== FILE MAP (~6,400 lines) ===
+=== FILE MAP (~6,550 lines) ===
 [HTML]
 - Layout: Topbar, Sidebar, Main Workspace (Home / CharInfo / Editor / Cards)
 - Modals: Settings, History & Diff, Generic Prompt/Folder, Home Banner, Cross-Work Import
@@ -2059,6 +2059,57 @@
   };
   const getEditorMode = (it) => it?.type === 'html' ? 'htmlmixed' : it?.type === 'jsx' ? 'jsx' : (state.mdEmphasis ? 'prompt-markdown' : 'null');
   const defaultItemType = (f) => f.kind === 'lorebook' ? 'lorebook' : f.kind === 'code' ? (f.name.toLowerCase().includes('jsx') ? 'jsx' : 'html') : 'text';
+  const DEFAULT_ITEM_TITLE_RE = /^새\s*(?:항목|로어북)\s*\d+$/;
+
+  function extractAutoTitleFromContent(content = '') {
+    let fallback = '';
+    for (const raw of String(content || '').split(/\r?\n/)) {
+      const trimmed = raw.trim();
+      if (!trimmed || /^[-*_]{3,}$/.test(trimmed)) continue;
+      if (!fallback) fallback = trimmed.replace(/\s+/g, ' ').trim();
+      const cleaned = trimmed
+        .replace(/^#{1,6}\s*/, '')
+        .replace(/^(?:>\s*)+/, '')
+        .replace(/^(?:[-*+]|\d+[.)])\s+/, '')
+        .replace(/^\[[ xX]\]\s*/, '')
+        .replace(/\*\*(.+?)\*\*/g, '$1')
+        .replace(/__(.+?)__/g, '$1')
+        .replace(/~~(.+?)~~/g, '$1')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/(^|[^\w*])\*([^*\n]+)\*(?!\*)/g, '$1$2')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (cleaned) return cleaned.slice(0, 30).trim();
+    }
+    return fallback.slice(0, 30).trim();
+  }
+
+  function tryAutoCatchItemTitle(inputEl, work, item) {
+    if (!inputEl || !work || !item || isItemCode(item)) return false;
+    if (!DEFAULT_ITEM_TITLE_RE.test((item.title || '').trim())) return false;
+    const autoTitle = extractAutoTitleFromContent(item.content);
+    if (!autoTitle) return false;
+    item.title = autoTitle;
+    inputEl.value = autoTitle;
+    scheduleWorkSave(work);
+    renderSidebar();
+    const selectAll = () => {
+      if (document.activeElement === inputEl) {
+        try { inputEl.select(); } catch {}
+      }
+    };
+    selectAll();
+    const onMouseUp = (ev) => { ev.preventDefault(); selectAll(); };
+    const cleanup = () => {
+      inputEl.removeEventListener('mouseup', onMouseUp);
+      inputEl.removeEventListener('blur', cleanup);
+    };
+    inputEl.addEventListener('mouseup', onMouseUp, { once: true });
+    inputEl.addEventListener('blur', cleanup, { once: true });
+    setTimeout(selectAll, 0);
+    setTimeout(cleanup, 600);
+    return true;
+  }
   const getProfilePos = (w) => {
     const p = w?.profile?.pos;
     return p && typeof p.x === 'number' && typeof p.y === 'number' ? `${p.x}% ${p.y}%` : '50% 50%';
@@ -3876,6 +3927,9 @@
 
   /* Unified Card View (Lorebook Grid + Text Stacked Cards) */
   function renderCardsView(main, work, folder, isLore) {
+    const prevScrollEl = main.querySelector('.cards-scroll');
+    const prevScroll = prevScrollEl?.dataset.folderId === folder.id ? prevScrollEl.scrollTop : 0;
+
     main.innerHTML = `
       <div class="main-header">
         <div class="breadcrumb">
@@ -3887,20 +3941,23 @@
         <div class="main-tools">
           <button class="btn btn-sm" id="btnCardAdd" title="${isLore ? '로어북 추가' : '항목 추가'}">${ICONS.plus}<span class="hide-xs">${isLore ? '로어북 추가' : '항목 추가'}</span></button>
           <button class="btn btn-sm" id="btnCardSubAction">${isLore ? `${ICONS.table}<span>CSV 내보내기</span>` : `${ICONS.copy}<span>폴더 전체 복사</span>`}</button>
+          <button class="btn btn-sm" id="btnCardExportTxt" title="폴더 전체 TXT 내보내기">${ICONS.download}<span>TXT</span></button>
         </div>
       </div>
-      <div class="cards-scroll"><div class="${isLore ? 'lore-grid' : 'text-stack'}" id="cardsList"></div></div>`;
+      <div class="cards-scroll" data-folder-id="${escHtml(folder.id)}"><div class="${isLore ? 'lore-grid' : 'text-stack'}" id="cardsList"></div></div>`;
 
     $('btnCardAdd').onclick = () => {
       const it = mkItem(`${isLore ? '새 로어북' : '새 항목'} ${folder.items.length + 1}`, isLore ? 'lorebook' : 'text');
       folder.items.push(it);
       state.editingCardIds.add(it.id);
       scheduleWorkSave(work); renderSidebar(); renderCardsView(main, work, folder, isLore);
+      $('cardsList')?.lastElementChild?.scrollIntoView({ block: 'nearest' });
     };
     $('btnCardSubAction').onclick = () => {
       if (isLore) exportLorebookCsv(work, folder);
       else copyText(folder.items.map(it => `# ${it.title}\n${it.content || ''}`).join('\n\n---\n\n'), `'${folder.name}' 전체 내용을 복사했습니다.`);
     };
+    $('btnCardExportTxt').onclick = () => exportFolderTxt(work, folder);
 
     const list = $('cardsList');
     if (!folder.items.length) {
@@ -3908,10 +3965,10 @@
       return;
     }
 
-    list.innerHTML = folder.items.map(it => {
+    const renderCardHtml = (it) => {
       if (state.editingCardIds.has(it.id)) {
         return `
-          <div class="item-card">
+          <div class="item-card" data-card-id="${escHtml(it.id)}">
             <div class="card-edit-box">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
                 <input class="form-input" data-field="title" data-id="${it.id}" value="${escHtml(it.title)}" placeholder="항목 제목" style="flex:1;height:30px;font-weight:600;" />
@@ -3924,7 +3981,7 @@
       }
       const kws = isLore ? splitCsv(it.keywords) : [];
       return `
-        <div class="item-card">
+        <div class="item-card" data-card-id="${escHtml(it.id)}">
           <div class="card-head">
             <div class="card-head-top">
               <span class="card-title">${escHtml(it.title)}</span>
@@ -3940,9 +3997,20 @@
           </div>
           <div class="card-body" data-card-body="${escHtml(it.id)}">${renderMarkdownHighlightHtml(it.content)}</div>
         </div>`;
-    }).join('');
+    };
+
+    list.innerHTML = folder.items.map(renderCardHtml).join('');
 
     const rerender = () => renderCardsView(main, work, folder, isLore);
+    const replaceCard = (btn, it) => {
+      const cardEl = btn.closest('.item-card');
+      if (!cardEl) return rerender();
+      const tpl = document.createElement('template');
+      tpl.innerHTML = renderCardHtml(it).trim();
+      const nextEl = tpl.content.firstElementChild;
+      if (nextEl) cardEl.replaceWith(nextEl);
+      else rerender();
+    };
     list.onclick = (e) => {
       const btn = e.target.closest('[data-act]');
       if (!btn) return;
@@ -3950,14 +4018,21 @@
       const it = folder.items.find(x => x.id === id);
       if (!it) return;
       if (act === 'copy') copyText(it.content || '', `'${it.title}' 복사 완료`);
-      else if (act === 'edit') { state.editingCardIds.add(id); rerender(); }
-      else if (act === 'done') { state.editingCardIds.delete(id); renderSidebar(); renderStatusbar(); rerender(); }
+      else if (act === 'edit') { state.editingCardIds.add(id); replaceCard(btn, it); }
+      else if (act === 'done') { state.editingCardIds.delete(id); renderSidebar(); renderStatusbar(); replaceCard(btn, it); }
       else if (act === 'open') { state.activeFolderId = folder.id; state.activeItemId = id; state.viewMode = 'editor'; renderAll(); }
       else if (act === 'del' && confirm(`'${it.title}' 항목을 삭제할까요?`)) {
+        state.editingCardIds.delete(id);
         folder.items = folder.items.filter(x => x.id !== id);
         scheduleWorkSave(work); renderSidebar(); renderStatusbar(); rerender();
       }
     };
+    list.addEventListener('focusin', (e) => {
+      const { field, id } = e.target.dataset || {};
+      if (field !== 'title' || !id) return;
+      const it = folder.items.find(x => x.id === id);
+      if (it) tryAutoCatchItemTitle(e.target, work, it);
+    });
     list.oninput = (e) => {
       const { field, id } = e.target.dataset || {};
       const it = field && id && folder.items.find(x => x.id === id);
@@ -3968,6 +4043,9 @@
       if (field === 'content') scheduleStatusbarRender();
       else if (field === 'keywords' && prevAlways !== isAlwaysLore(folder, it)) { renderSidebar(); scheduleStatusbarRender(); }
     };
+
+    const cs = main.querySelector('.cards-scroll');
+    if (cs && prevScroll) cs.scrollTop = prevScroll;
   }
 
   function bindSplitResizer(resizer, stage, pane) {
@@ -4122,7 +4200,9 @@
           </section>` : ''}
       </div>`;
 
-    $('editorItemTitle').oninput = (e) => { item.title = e.target.value; scheduleWorkSave(work); renderSidebar(); };
+    const titleInput = $('editorItemTitle');
+    titleInput.onfocus = () => tryAutoCatchItemTitle(titleInput, work, item);
+    titleInput.oninput = (e) => { item.title = e.target.value; scheduleWorkSave(work); renderSidebar(); };
     $('editorItemType').onchange = (e) => { item.type = e.target.value; scheduleWorkSave(work); renderAll(); };
     $('btnCopyItem').onclick = () => copyText(item.content || '', `'${item.title}' 내용을 복사했습니다.`);
     $('btnExportItemTxt').onclick = () => downloadFile(`${item.title || 'prompt'}.txt`, (isLore && item.keywords ? `[키워드] ${item.keywords}\n\n` : '') + (item.content || ''));
@@ -4978,6 +5058,7 @@
       </button>
       <div class="dd-sep"></div>
       <button class="dd-item" id="ddImportToF"><span>다른 작품/분기에서 가져오기</span>${ICONS.importIn}</button>
+      <button class="dd-item" id="ddDupF"><span>폴더 복제</span>${ICONS.copy}</button>
       <button class="dd-item" id="ddRenameF"><span>폴더 이름/유형 변경</span>${ICONS.edit}</button>
       ${idx > 0 ? `<button class="dd-item" id="ddMoveFUp"><span>위로 이동</span>${ICONS.arrowUp}</button>` : ''}
       ${idx < branch.folders.length - 1 ? `<button class="dd-item" id="ddMoveFDown"><span>아래로 이동</span>${ICONS.arrowDown}</button>` : ''}
@@ -4995,6 +5076,17 @@
       else closeDropdown();
     };
     menu.querySelector('#ddImportToF').onclick = () => { closeDropdown(); openImportModal(folder.id); };
+    menu.querySelector('#ddDupF').onclick = () => {
+      closeDropdown();
+      const copy = cloneFoldersFresh([folder])[0];
+      copy.name = `${folder.name} (사본)`;
+      copy.countTokens = false;
+      branch.folders.splice(idx >= 0 ? idx + 1 : branch.folders.length, 0, copy);
+      scheduleWorkSave(work);
+      renderSidebar();
+      renderStatusbar();
+      toast(`'${copy.name}' 폴더를 복제했습니다. (토큰 미니바 OFF)`);
+    };
     menu.querySelector('#ddRenameF').onclick = () => {
       closeDropdown();
       openSimpleFormModal('폴더 설정', [
@@ -5600,6 +5692,17 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
   function exportWorkTxt(work) {
     downloadFile(`${work.title || 'work'}_${getActiveBranch(work).name}.txt`, serializeWorkText(work, true));
     toast('작품 전체 TXT를 내보냈습니다.');
+  }
+
+  function exportFolderTxt(work, folder) {
+    if (!folder?.items?.length) return toast('내보낼 항목이 없습니다.');
+    const isLore = folder.kind === 'lorebook';
+    const body = folder.items.map(it => {
+      const kw = isLore ? (it.keywords || '').trim() : '';
+      return `# ${it.title || '제목 없음'}\n${kw ? `[키워드] ${kw}\n\n` : ''}${it.content || ''}`;
+    }).join('\n\n---\n\n');
+    downloadFile(`${work.title || 'work'}_${folder.name || 'folder'}.txt`, body);
+    toast(`'${folder.name}' 폴더 TXT를 내보냈습니다.`);
   }
 
   /* ================= GITHUB SYNC & HISTORY DIFF ================= */
