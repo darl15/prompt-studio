@@ -1,5 +1,5 @@
 <!--
-=== FILE MAP (~7,460 lines) ===
+=== FILE MAP (~7,500 lines) ===
 [HTML]
 - Layout: Topbar(+Quick Dock), Sidebar(+Bulk Bar), Main Workspace (Home / CharInfo / Editor / Cards)
 - Modals: Settings, History & Diff, Generic Prompt/Folder, Home Banner, Cross-Work Import
@@ -1245,6 +1245,18 @@
     .dd-seg { width: 96px; flex-shrink: 0; }
     .dd-seg .seg-btn { height: 22px; font-size: 11px; }
     .dd-sep { height: 1px; background: var(--home-line); margin: 6px 4px; }
+    .dd-pill.danger { background: var(--danger-soft); color: var(--danger); }
+    .dd-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 2px; }
+    .dd-tile {
+      flex-direction: column; gap: 4px; height: 52px; border-radius: 10px;
+      border: 1px solid transparent; background: var(--bg-subtle); color: var(--text-secondary);
+      font-size: 11px; font-weight: 600; letter-spacing: -.015em;
+      transition: background .14s ease, border-color .14s ease, color .14s ease, transform .12s ease;
+    }
+    .dd-tile:hover { background: var(--bg-hover); color: var(--text-main); }
+    .dd-tile:active { transform: scale(0.95); }
+    .dd-tile.is-on { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
+    .dd-tile-ico { height: 18px; display: inline-flex; align-items: center; justify-content: center; }
 
     .accent-dot-preview {
       width: 14px; height: 14px; border-radius: 999px; background: var(--accent);
@@ -2694,7 +2706,11 @@
   const getGalleryWorks = () => state.works.filter(w => !w.isNote);
   const getNoteWorks = () => state.works
     .filter(w => w.isNote)
-    .sort((a, b) => (!!b.pinned - !!a.pinned) || ((b.updatedAt || 0) - (a.updatedAt || 0)));
+    .sort((a, b) => {
+      const oa = typeof a.noteOrder === 'number' ? a.noteOrder : Infinity;
+      const ob = typeof b.noteOrder === 'number' ? b.noteOrder : Infinity;
+      return (oa - ob) || (!!b.pinned - !!a.pinned) || ((b.updatedAt || 0) - (a.updatedAt || 0));
+    });
 
   function resolveNoteEntry(work) {
     const branch = getActiveBranch(work);
@@ -5918,49 +5934,55 @@
     const connected = isGhReady();
     const dotCls = getSyncDotClass();
     const isDark = state.theme === 'dark';
+    const eyeOffIcon = svg('<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>', 15);
 
     const menu = showDropdown(anchor, `
-      ${!home && work ? `
-        <button class="dd-item" id="tmEnc" ${isEnc ? 'style="color:var(--nsfw-red);font-weight:600;"' : ''}>
-          <span>${isEnc ? '암호화 저장 ON' : '평문 저장 (암호화 OFF)'}</span>
-          ${isEnc ? ICONS.lock : ICONS.unlock}
+      <div class="dd-tiles">
+        <button type="button" class="dd-tile ${isDark ? 'is-on' : ''}" id="tmTheme" title="${isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}">
+          <span class="dd-tile-ico">${isDark ? ICONS.moon : ICONS.sun}</span>
+          <span>다크</span>
+        </button>
+        <button type="button" class="dd-tile" id="tmAccent" title="액센트 컬러 변경">
+          <span class="dd-tile-ico"><span class="accent-dot-preview"></span></span>
+          <span>컬러</span>
+        </button>
+        <button type="button" class="dd-tile ${state.stealthMode ? 'is-on' : ''}" id="tmStealth" title="일코모드 (썸네일 숨김)">
+          <span class="dd-tile-ico">${state.stealthMode ? eyeOffIcon : ICONS.eye}</span>
+          <span>일코</span>
+        </button>
+      </div>
+      <div class="dd-sep"></div>
+      ${home ? `
+        <div class="dd-item dd-row">
+          <span>갤러리</span>
+          <div class="seg-control dd-seg">
+            <button type="button" class="seg-btn ${state.galleryView === 'default' ? 'active' : ''}" data-gview="default">기본</button>
+            <button type="button" class="seg-btn ${state.galleryView === 'vertical' ? 'active' : ''}" data-gview="vertical">세로형</button>
+          </div>
+        </div>` : (work ? `
+        <div class="dd-label">${work.isNote ? '현재 노트' : '현재 작품'}</div>
+        <button class="dd-item" id="tmEnc">
+          <span>암호화 저장</span>
+          <span class="dd-pill ${isEnc ? 'danger' : ''}">${isEnc ? 'ON' : 'OFF'}</span>
         </button>
         <button class="dd-item" id="tmNote">
-          <span>노트 모드 (홈에서 숨김)</span>
+          <span>노트 모드</span>
           <span class="dd-pill ${work.isNote ? 'on' : ''}">${work.isNote ? 'ON' : 'OFF'}</span>
-        </button>` : ''}
+        </button>
+        <div class="dd-sep"></div>
+        <div class="dd-label">편집기</div>
+        <button class="dd-item" id="tmLineNum">
+          <span>라인 번호</span>
+          <span class="dd-pill ${state.showLineNumbers ? 'on' : ''}">${state.showLineNumbers ? 'ON' : 'OFF'}</span>
+        </button>
+        <button class="dd-item" id="tmMdEmph">
+          <span>마크다운 강조</span>
+          <span class="dd-pill ${state.mdEmphasis ? 'on' : ''}">${state.mdEmphasis ? 'ON' : 'OFF'}</span>
+        </button>` : '')}
+      ${home || work ? '<div class="dd-sep"></div>' : ''}
       <button class="dd-item" id="tmSettings">
-        <span style="display:inline-flex;align-items:center;gap:6px;"><span class="pill-dot ${dotCls}"></span><span>${escHtml(connected ? state.config.repo : 'GitHub 연동 설정')}</span></span>
+        <span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;"><span class="pill-dot ${dotCls}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(connected ? state.config.repo : 'GitHub 연동')}</span></span>
         ${ICONS.cloud}
-      </button>
-      <div class="dd-sep"></div>
-      <div class="dd-label">화면 & 편집기</div>
-      <div class="dd-item dd-row">
-        <span>홈 갤러리 보기</span>
-        <div class="seg-control dd-seg">
-          <button type="button" class="seg-btn ${state.galleryView === 'default' ? 'active' : ''}" data-gview="default">기본</button>
-          <button type="button" class="seg-btn ${state.galleryView === 'vertical' ? 'active' : ''}" data-gview="vertical">세로형</button>
-        </div>
-      </div>
-      <button class="dd-item" id="tmStealth">
-        <span>일코모드 (썸네일 숨김)</span>
-        <span class="dd-pill ${state.stealthMode ? 'on' : ''}">${state.stealthMode ? 'ON' : 'OFF'}</span>
-      </button>
-      <button class="dd-item" id="tmAccent">
-        <span>액센트 컬러 변경</span>
-        <span class="accent-dot-preview"></span>
-      </button>
-      <button class="dd-item" id="tmTheme">
-        <span>${isDark ? '라이트 모드로 전환' : '다크 모드로 전환'}</span>
-        ${isDark ? ICONS.sun : ICONS.moon}
-      </button>
-      <button class="dd-item" id="tmLineNum">
-        <span>편집기 라인 번호</span>
-        <span class="dd-pill ${state.showLineNumbers ? 'on' : ''}">${state.showLineNumbers ? 'ON' : 'OFF'}</span>
-      </button>
-      <button class="dd-item" id="tmMdEmph">
-        <span>마크다운 강조</span>
-        <span class="dd-pill ${state.mdEmphasis ? 'on' : ''}">${state.mdEmphasis ? 'ON' : 'OFF'}</span>
       </button>`);
 
     const bindKeepOpen = (sel, fn) => {
@@ -6003,7 +6025,7 @@
       state.theme = state.theme === 'dark' ? 'light' : 'dark';
       localStorage.setItem('ps_theme', state.theme);
       applyTheme(); renderTopbar();
-      if (state.viewMode === 'editor' && state.showPreview && state.codeRightMode === 'preview') {
+      if (state.viewMode === 'editor' && state.showPreview) {
         const { item } = findFolderAndItem(getActiveBranch(), state.activeItemId);
         if (item && (item.type === 'html' || item.type === 'jsx')) updateCodePreview(item);
       }
@@ -6659,12 +6681,16 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
   }
 
   function openQuickNoteMenu(anchor, note) {
+    const notes = getNoteWorks();
+    const idx = notes.findIndex(x => x.id === note.id);
+    if (idx < 0) return;
     const menu = showDropdown(anchor, `
       <div class="dd-label" style="text-transform:none;letter-spacing:0;font-weight:600;color:var(--text-secondary);">${escHtml(note.title || '제목 없음')}<div style="font-size:10px;font-weight:400;color:var(--text-faint);margin-top:1px;">노트</div></div>
       <div class="dd-sep"></div>
       <button class="dd-item" id="qnOpen"><span>노트 열기</span>${ICONS.note}</button>
-      <button class="dd-item" id="qnInfo"><span>제목 · 정보 편집</span>${ICONS.edit}</button>
       <button class="dd-item" id="qnUnnote"><span>일반 작품으로 되돌리기</span>${ICONS.home}</button>
+      ${idx > 0 ? `<button class="dd-item" id="qnUp"><span>위로 이동</span>${ICONS.arrowUp}</button>` : ''}
+      ${idx < notes.length - 1 ? `<button class="dd-item" id="qnDown"><span>아래로 이동</span>${ICONS.arrowDown}</button>` : ''}
       <div class="dd-sep"></div>
       <button class="dd-item" id="qnDel" style="color:var(--danger);"><span>노트 삭제</span>${ICONS.trash}</button>`);
     const ar = anchor.getBoundingClientRect(), mr = menu.getBoundingClientRect();
@@ -6672,10 +6698,24 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     menu.style.top = `${Math.max(8, Math.min(ar.top - 6, window.innerHeight - mr.height - 8))}px`;
 
     menu.querySelector('#qnOpen').onclick = () => enterWork(note.id, 'auto');
-    menu.querySelector('#qnInfo').onclick = () => enterWork(note.id, 'charInfo');
+    const shift = (d) => () => {
+      closeDropdown();
+      shiftArray(notes, idx, d);
+      notes.forEach((n, i) => {
+        if (n.noteOrder !== i) {
+          n.noteOrder = i;
+          scheduleWorkSave(n);
+        }
+      });
+      if (state.quickDockOpen) renderQuickDock(false);
+      toast('노트 순서를 변경했습니다.');
+    };
+    if (menu.querySelector('#qnUp')) menu.querySelector('#qnUp').onclick = shift(-1);
+    if (menu.querySelector('#qnDown')) menu.querySelector('#qnDown').onclick = shift(1);
     menu.querySelector('#qnUnnote').onclick = () => {
       closeDropdown();
       note.isNote = false;
+      delete note.noteOrder;
       scheduleWorkSave(note);
       if (isHome()) renderMain();
       else renderTopbar();
