@@ -1,5 +1,5 @@
 <!--
-=== FILE MAP (~7,500 lines) ===
+=== FILE MAP (~7,700 lines) ===
 [HTML]
 - Layout: Topbar(+Quick Dock), Sidebar(+Bulk Bar), Main Workspace (Home / CharInfo / Editor / Cards)
 - Modals: Settings, History & Diff, Generic Prompt/Folder, Home Banner, Cross-Work Import
@@ -1318,6 +1318,17 @@
     .diff-add { background: var(--diff-add-bg); color: var(--diff-add-text); display: block; padding: 1px 10px; }
     .diff-del { background: var(--diff-del-bg); color: var(--diff-del-text); display: block; padding: 1px 10px; }
     .diff-same { color: var(--text-muted); display: block; padding: 1px 10px; }
+    .diff-skip {
+      display: block; padding: 3px 10px; margin: 3px 0;
+      background: var(--bg-sidebar); color: var(--text-faint);
+      border-top: 1px dashed var(--border); border-bottom: 1px dashed var(--border);
+      font-size: 11.5px; text-align: center; user-select: none;
+    }
+    .diff-notice {
+      padding: 8px 12px; margin: 0 8px 6px; border-radius: 7px;
+      background: var(--amber-soft); color: var(--amber);
+      font-family: var(--font-sans); font-size: 12px; line-height: 1.55;
+    }    
 
     /* Cross-Work / Branch Import Modal */
     .import-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex-shrink: 0; }
@@ -1593,9 +1604,12 @@
       <div class="history-layout">
         <div class="history-list" id="historyList"></div>
         <div style="display:flex;flex-direction:column;gap:8px;min-width:0;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <span id="diffTitle" style="font-size:12.5px;font-weight:600;color:var(--text-secondary);">버전을 선택하세요</span>
-            <button class="btn btn-primary btn-sm" id="btnRestoreVersion" disabled>이 버전으로 복구</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span id="diffTitle" style="font-size:12.5px;font-weight:600;color:var(--text-secondary);min-width:0;overflow:hidden;text-overflow:ellipsis;">버전을 선택하세요</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <button class="btn btn-primary btn-sm" id="btnRestoreBranch" disabled>현재 분기 복구</button>
+              <button class="btn btn-sm" id="btnRestoreVersion" disabled>전체 복구</button>
+            </div>
           </div>
           <div class="diff-box" id="diffOutput">왼쪽 목록에서 로컬 스냅샷 또는 GitHub 커밋을 선택하면 현재 내용과 비교합니다.</div>
         </div>
@@ -2162,7 +2176,7 @@
     accentColor: localStorage.getItem('ps_accent') || '#2563eb'
   };
 
-  let cmEditor = null, cmLineNumObserver = null, previewTimer = null, compareTimer = null, findSyncTimer = null, editorFindCtrl = null, activeCompareRefresh = null, selectedHistoryPayload = null, dragState = null;
+  let cmEditor = null, cmLineNumObserver = null, previewTimer = null, compareTimer = null, findSyncTimer = null, editorFindCtrl = null, activeCompareRefresh = null, selectedHistoryPayload = null, selectedHistoryBranch = null, dragState = null;
 
   function attachMobileLineNumberGuard(cm) {
     cmLineNumObserver?.disconnect();
@@ -6470,10 +6484,19 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
   /* ================= EXPORT & TEXT SERIALIZER ================= */
   const csvCell = (v = '') => `"${String(v).replace(/"/g, '""')}"`;
 
-  function serializeWorkText(work, isExport = false) {
-    const br = getActiveBranch(work);
+  function findMatchingBranch(oldWork, curBranch) {
+    const branches = oldWork?.branches || [];
+    if (!curBranch) return branches[0] || null;
+    return branches.find(b => b.id === curBranch.id)
+      || branches.find(b => b.name === curBranch.name)
+      || null;
+  }
+
+  function serializeWorkText(work, isExport = false, targetBranch = null) {
+    const br = targetBranch || getActiveBranch(work);
     const out = [`제목: ${work.title || ''}`, `소개: ${work.summary || ''}`, `태그: ${(work.tags || []).join(', ')}`];
     if (isExport) out.push(`분기: ${br?.name || ''}`, '========================================');
+    else if (br) out.push(`분기: ${br.name || ''}`);
     for (const f of (br?.folders || [])) {
       out.push(isExport ? `\n## [${f.name}]` : `\n[${f.name}]`);
       for (const it of f.items) {
@@ -6484,6 +6507,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     }
     return out.join('\n');
   }
+
 
   function exportLorebookCsv(work, specificFolder = null) {
     const folders = specificFolder ? [specificFolder] : getActiveBranch(work).folders.filter(f => f.kind === 'lorebook');
@@ -6984,7 +7008,8 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     setTimeout(() => ta.focus(), 40);
   }
 
-  async function pullAllFromGitHub({ auto = false } = {}) {
+  async function pullAllFromGitHub({ auto = false, overwriteIds = null } = {}) {
+    const overwriteSet = overwriteIds?.length ? new Set(overwriteIds) : null;
     const branch = ghBranch();
     const [list, bannerFile, linksFile] = await Promise.all([
       ghGetFile('works', branch),
@@ -7029,16 +7054,17 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     const localById = new Map(state.works.map(w => [w.id, w]));
     const deletedSet = new Set(state.deletedQueue.map(d => d.id));
 
-    let added = 0, updated = 0, removed = 0, skippedDirty = 0, skippedLocked = 0, skippedFailed = 0;
+    let added = 0, updated = 0, overwritten = 0, removed = 0, skippedDirty = 0, skippedLocked = 0, skippedFailed = 0;
     let activeWorkChanged = false, activeWorkRemoved = false;
 
     const toFetch = [];
     for (const f of remoteFiles) {
       const id = f.name.replace(/\.json$/, '');
       const local = localById.get(id);
-      if (local?.dirty) { skippedDirty++; continue; }
+      const force = !!overwriteSet?.has(id);
+      if (local?.dirty && !force) { skippedDirty++; continue; }
       if (auto && deletedSet.has(id)) continue;
-      if (local && local.remoteSha && f.sha && local.remoteSha === f.sha) continue;
+      if (!force && local && local.remoteSha && f.sha && local.remoteSha === f.sha) continue;
       toFetch.push(f);
     }
 
@@ -7074,7 +7100,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
       const p = obj.profile?.assetPath;
       if (!p) continue;
       const rec = await idb('assets', 'get', p);
-      if (rec && !rec.dirty) assetPathsToCheck.push({ path: p, rec });
+      if (rec && (!rec.dirty || overwriteSet?.has(obj.id))) assetPathsToCheck.push({ path: p, rec });
     }
     if (assetPathsToCheck.length) {
       try {
@@ -7083,7 +7109,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
           const assetShaMap = new Map(assetList.filter(x => x.type === 'file').map(x => [x.path, x.sha]));
           for (const { path, rec } of assetPathsToCheck) {
             const rSha = assetShaMap.get(path);
-            if (!rSha || !rec.remoteSha || rec.remoteSha !== rSha) await clearCachedAsset(path);
+            if (rec.dirty || !rSha || !rec.remoteSha || rec.remoteSha !== rSha) await clearCachedAsset(path);
           }
         }
       } catch {}
@@ -7093,7 +7119,14 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     for (const { obj, sha } of fetched) {
       const liveIdx = state.works.findIndex(w => w.id === obj.id);
       const live = liveIdx >= 0 ? state.works[liveIdx] : null;
-      if (live?.dirty) { skippedDirty++; continue; }
+      const force = !!overwriteSet?.has(obj.id);
+      if (live?.dirty && !force) { skippedDirty++; continue; }
+      const wasDirtyOverwrite = !!(live?.dirty && force);
+      if (wasDirtyOverwrite) {
+        clearTimeout(saveTimers.get(live.id));
+        saveTimers.delete(live.id);
+        await saveLocalSnapshot(live, '불러오기 덮어쓰기 직전 백업');
+      }
       obj.dirty = false;
       if (sha) obj.remoteSha = sha;
       if (deletedSet.has(obj.id)) {
@@ -7105,9 +7138,12 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
       if (liveIdx >= 0) {
         const oldAsset = live.profile?.assetPath;
         if (oldAsset && oldAsset !== obj.profile?.assetPath) await clearCachedAsset(oldAsset);
-        const sameContent = !live.remoteSha && JSON.stringify({ ...live, dirty: false, remoteSha: '' }) === JSON.stringify({ ...obj, dirty: false, remoteSha: '' });
+        const sameContent = !wasDirtyOverwrite && !live.remoteSha && JSON.stringify({ ...live, dirty: false, remoteSha: '' }) === JSON.stringify({ ...obj, dirty: false, remoteSha: '' });
         state.works[liveIdx] = obj;
-        if (!sameContent) {
+        if (wasDirtyOverwrite) {
+          overwritten++;
+          if (state.activeWorkId === obj.id) activeWorkChanged = true;
+        } else if (!sameContent) {
           updated++;
           if (state.activeWorkId === obj.id) activeWorkChanged = true;
         }
@@ -7137,22 +7173,19 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     state.deletedQueue = state.deletedQueue.filter(d => remoteIdSet.has(d.id));
     if (state.deletedQueue.length !== prevDelLen || deletedQueueChanged) saveDeletedQueue();
 
-    if (activeWorkRemoved || (state.works.length && !state.works.some(w => w.id === state.activeWorkId))) {
-      state.activeWorkId = state.works[0]?.id || null;
-      if (!isHome() && (activeWorkRemoved || !state.activeWorkId)) state.viewMode = 'home';
-    }
-
-    const totalChanged = added + updated + removed + (bannerChange ? 1 : 0) + (linksChange ? 1 : 0);
+    if (activeWorkChanged) state.editingCardIds.clear();
+    const totalChanged = added + updated + overwritten + removed + (bannerChange ? 1 : 0) + (linksChange ? 1 : 0);
     if (totalChanged > 0 || prevDelLen !== state.deletedQueue.length) {
       if (isHome() || activeWorkRemoved || activeWorkChanged) renderAll();
       else { renderTopbar(); renderSidebar(); renderStatusbar(); }
-      if (state.quickDockOpen && (linksChange || added || updated || removed)) renderQuickDock(false);
+      if (state.quickDockOpen && (linksChange || added || updated || overwritten || removed)) renderQuickDock(false);
     } else {
       updateTopbarStatusDot();
     }
 
     const parts = [];
     if (added + updated) parts.push(`불러옴 ${added + updated}건`);
+    if (overwritten) parts.push(`덮어씀 ${overwritten}건`);
     if (removed) parts.push(`원격 삭제 반영 ${removed}건`);
     if (bannerChange === 'updated') parts.push('배너 업데이트');
     else if (bannerChange === 'cleared') parts.push('배너 삭제 반영');
@@ -7176,24 +7209,71 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     });
   }
 
-  function renderSimpleDiff(oldText, newText) {
-    const a = oldText.split('\n'), b = newText.split('\n'), out = [];
-    for (let i = 0; i < Math.max(a.length, b.length); i++) {
-      if (a[i] === b[i]) { if (a[i] !== undefined) out.push(`<span class="diff-same">  ${escHtml(a[i])}</span>`); }
-      else {
-        if (a[i] !== undefined) out.push(`<span class="diff-del">- ${escHtml(a[i])}</span>`);
-        if (b[i] !== undefined) out.push(`<span class="diff-add">+ ${escHtml(b[i])}</span>`);
-      }
+  function renderSimpleDiff(oldText, newText, { context = 3, maxLines = 2500 } = {}) {
+    if (oldText === newText) return '<span class="diff-same">변경 사항이 없습니다.</span>';
+    const a = oldText.length ? oldText.split('\n') : [];
+    const b = newText.length ? newText.split('\n') : [];
+    const { ops, capped } = computeLineDiff(a, b);
+
+    const n = ops.length;
+    const keep = new Uint8Array(n);
+    let hasChange = false;
+    for (let i = 0; i < n; i++) {
+      if (ops[i].type === 'eq') continue;
+      hasChange = true;
+      const lo = Math.max(0, i - context);
+      const hi = Math.min(n - 1, i + context);
+      for (let k = lo; k <= hi; k++) keep[k] = 1;
     }
-    return out.join('') || '<span class="diff-same">변경 사항이 없습니다.</span>';
+    if (!hasChange) return '<span class="diff-same">변경 사항이 없습니다.</span>';
+
+    for (let i = 1; i < n - 1; i++) {
+      if (!keep[i] && keep[i - 1] && keep[i + 1]) keep[i] = 1;
+    }
+
+    const out = [];
+    if (capped) out.push('<div class="diff-notice">문서가 길어 변경 구간을 간략 비교로 표시합니다.</div>');
+
+    let rendered = 0, skipped = 0, truncated = 0;
+    const flushSkip = () => {
+      if (!skipped) return;
+      out.push(`<span class="diff-skip">··· ${fmtNum(skipped)}줄 생략 ···</span>`);
+      skipped = 0;
+    };
+
+    for (let i = 0; i < n; i++) {
+      if (!keep[i]) {
+        if (!truncated) skipped++;
+        continue;
+      }
+      if (rendered >= maxLines) {
+        skipped = 0;
+        truncated++;
+        continue;
+      }
+      flushSkip();
+      const op = ops[i];
+      if (op.type === 'eq') out.push(`<span class="diff-same">  ${escHtml(op.v)}</span>`);
+      else if (op.type === 'del') out.push(`<span class="diff-del">- ${escHtml(op.v)}</span>`);
+      else out.push(`<span class="diff-add">+ ${escHtml(op.v)}</span>`);
+      rendered++;
+    }
+    if (truncated) {
+      out.push(`<span class="diff-skip">··· 변경 줄이 많아 이후 ${fmtNum(truncated)}줄을 생략했습니다 ···</span>`);
+    } else {
+      flushSkip();
+    }
+    return out.join('');
   }
 
   async function openHistoryModal() {
-    const work = getActiveWork();
-    if (!work) return;
+    const work = getActiveWork(), curBranch = getActiveBranch(work);
+    if (!work || !curBranch) return;
     selectedHistoryPayload = null;
+    selectedHistoryBranch = null;
+    $('btnRestoreBranch').disabled = true;
     $('btnRestoreVersion').disabled = true;
-    $('diffTitle').textContent = '버전을 선택하세요';
+    $('diffTitle').textContent = `[${curBranch.name}] 버전을 선택하세요`;
     $('diffOutput').textContent = '로컬 스냅샷과 GitHub 커밋 이력을 불러오는 중...';
     toggleModal('modalHistory', true);
 
@@ -7221,21 +7301,46 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
         <div style="font-size:12.5px;margin-top:2px;color:var(--text-main);">${escHtml(e.label)}</div>
       </div>`).join('');
 
+    let reqSeq = 0;
     listEl.onclick = async (e) => {
       const el = e.target.closest('.history-item');
       if (!el) return;
+      const seq = ++reqSeq;
       listEl.querySelectorAll('.history-item').forEach(x => x.classList.toggle('active', x === el));
       const entry = entries[Number(el.dataset.hidx)];
+      selectedHistoryPayload = null;
+      selectedHistoryBranch = null;
+      $('btnRestoreBranch').disabled = true;
+      $('btnRestoreVersion').disabled = true;
       $('diffOutput').textContent = '버전 데이터를 불러오는 중...';
       try {
         const rawText = entry.data ? null : await ghGetFileText(`works/${work.id}.json`, entry.sha);
+        if (seq !== reqSeq) return;
         if (!entry.data && rawText == null) throw new Error('해당 커밋에서 파일을 찾을 수 없습니다.');
         const oldWork = entry.data || await decodeRemoteWork(rawText);
+        if (seq !== reqSeq) return;
+
+        const oldBranch = findMatchingBranch(oldWork, curBranch);
         selectedHistoryPayload = oldWork;
-        $('diffTitle').textContent = `${entry.source} (${entry.date}) vs 현재`;
-        $('diffOutput').innerHTML = renderSimpleDiff(serializeWorkText(oldWork), serializeWorkText(work));
+        selectedHistoryBranch = oldBranch;
         $('btnRestoreVersion').disabled = false;
+
+        if (!oldBranch) {
+          const oldNames = (oldWork.branches || []).map(b => b.name).join(', ') || '없음';
+          $('diffTitle').textContent = `[${curBranch.name}] ${entry.source} (${entry.date}) — 분기 없음`;
+          $('diffOutput').innerHTML = `<div class="diff-notice">이 시점에는 현재 분기(<strong>${escHtml(curBranch.name)}</strong>)가 존재하지 않았습니다.<br>당시 존재한 분기: ${escHtml(oldNames)}<br><br>현재 분기만 복구할 수는 없으며, 작품 전체를 당시 상태로 되돌리려면 <strong>전체 복구</strong>를 사용하세요.</div>`;
+          return;
+        }
+
+        const matchNote = oldBranch.id !== curBranch.id ? ' · 이름 일치' : '';
+        $('diffTitle').textContent = `[${curBranch.name}${matchNote}] ${entry.source} (${entry.date}) vs 현재`;
+        $('diffOutput').innerHTML = renderSimpleDiff(
+          serializeWorkText(oldWork, false, oldBranch),
+          serializeWorkText(work, false, curBranch)
+        );
+        $('btnRestoreBranch').disabled = false;
       } catch (err) {
+        if (seq !== reqSeq) return;
         $('diffOutput').textContent = `불러오기 실패: ${err.message}`;
       }
     };
@@ -7342,23 +7447,76 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
       });
     };
 
-    $('btnPullAll').onclick = () => runSync(async () => {
-      await pullAllFromGitHub();
-      toggleModal('modalSettings', false);
-    }, { btn: $('btnPullAll'), busyMsg: '동기화가 이미 진행 중입니다.' });
+    $('btnPullAll').onclick = () => {
+      if (state.isSyncing) return toast('동기화가 이미 진행 중입니다.');
+      if (!isGhReady()) return toast('GitHub 연동 설정을 먼저 입력해주세요.');
+
+      const runPull = (overwriteIds = null) => runSync(async () => {
+        await pullAllFromGitHub({ overwriteIds });
+        toggleModal('modalSettings', false);
+      }, { btn: $('btnPullAll'), busyMsg: '동기화가 이미 진행 중입니다.' });
+
+      const dirtyWorks = state.works.filter(w => w.dirty);
+      if (!dirtyWorks.length) return runPull();
+
+      openSimpleFormModal(`수정 중인 작품 (${dirtyWorks.length}개) 덮어쓰기`, [
+        { id: 'note', type: 'note', label: '체크한 작품은 GitHub 버전으로 덮어쓰며, 직전 상태는 로컬 스냅샷에 자동 백업됩니다. (원격에 없는 미업로드 신규 작품은 보호)' },
+        ...dirtyWorks.map((w, i) => ({
+          id: `w_${i}`,
+          type: 'checkbox',
+          label: `${w.isNote ? '[노트] ' : ''}${w.title || '제목 없음'}`,
+          checked: true
+        }))
+      ], (vals) => {
+        const overwriteIds = dirtyWorks.filter((_, i) => vals[`w_${i}`]).map(w => w.id);
+        runPull(overwriteIds);
+      });
+    };
+
+
+    $('btnRestoreBranch').onclick = async () => {
+      const work = getActiveWork(), curBranch = getActiveBranch(work);
+      if (!work || !curBranch || !selectedHistoryPayload || !selectedHistoryBranch) return;
+      if (work.id !== selectedHistoryPayload.id) return;
+      if (!confirm(`현재 분기('${curBranch.name}')의 폴더·항목만 선택한 시점으로 복구할까요?\n(다른 분기와 캐릭터 정보는 유지되며, 복구 직전 상태는 로컬 스냅샷에 자동 백업됩니다.)`)) return;
+      clearTimeout(saveTimers.get(work.id));
+      saveTimers.delete(work.id);
+      await saveLocalSnapshot(work, `분기 복구 직전 백업 (${curBranch.name})`);
+      curBranch.folders = clone(selectedHistoryBranch.folders);
+      clearItemSelection();
+      state.editingCardIds.clear();
+      if (state.viewMode === 'editor' && !findFolderAndItem(curBranch, state.activeItemId).item) {
+        state.activeItemId = null;
+        state.viewMode = 'charInfo';
+      } else if ((state.viewMode === 'loreCards' || state.viewMode === 'textCards') && !curBranch.folders.some(f => f.id === state.activeFolderId)) {
+        state.activeFolderId = null;
+        state.viewMode = 'charInfo';
+      }
+      work.dirty = true;
+      work.updatedAt = Date.now();
+      await idb('works', 'put', work);
+      toggleModal('modalHistory', false);
+      renderAll();
+      toast(`'${curBranch.name}' 분기를 선택한 버전으로 복구했습니다.`);
+    };
 
     $('btnRestoreVersion').onclick = async () => {
-      if (!selectedHistoryPayload || !confirm('선택한 과거 버전으로 현재 작품을 덮어쓸까요?')) return;
+      if (!selectedHistoryPayload || !confirm('선택한 과거 버전으로 작품 전체(모든 분기·캐릭터 정보 포함)를 덮어쓸까요?\n(복구 직전 상태는 로컬 스냅샷에 자동 백업됩니다.)')) return;
       const idx = state.works.findIndex(w => w.id === selectedHistoryPayload.id);
       if (idx < 0) return;
-      const restored = { ...clone(selectedHistoryPayload), dirty: true };
+      clearTimeout(saveTimers.get(selectedHistoryPayload.id));
+      saveTimers.delete(selectedHistoryPayload.id);
+      await saveLocalSnapshot(state.works[idx], '전체 복구 직전 백업');
+      const restored = { ...clone(selectedHistoryPayload), dirty: true, updatedAt: Date.now() };
       delete restored.remoteSha;
+      clearItemSelection();
+      state.editingCardIds.clear();
       state.works[idx] = restored;
       await idb('works', 'put', restored);
       toggleModal('modalHistory', false);
       state.viewMode = 'charInfo';
       renderAll();
-      toast('선택한 버전으로 복구했습니다.');
+      toast('선택한 버전으로 작품 전체를 복구했습니다.');
     };
 
     // Sidebar Search & Controls
@@ -7375,8 +7533,13 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
         { id: 'name', label: '폴더 이름', placeholder: '예: NPC 설정, 시스템 프롬프트' },
         { id: 'kind', label: '폴더 유형', type: 'select', value: 'text', options: FOLDER_KINDS }
       ], ({ name, kind }) => {
-        if (!name.trim()) return;
-        branch.folders.push(mkFolder(name.trim(), kind, false, []));
+        let folderName = name.trim();
+        if (!folderName) {
+          const existing = new Set(branch.folders.map(f => f.name));
+          folderName = '새 폴더';
+          for (let n = 2; existing.has(folderName); n++) folderName = `새 폴더 ${n}`;
+        }
+        branch.folders.push(mkFolder(folderName, kind, false, []));
         scheduleWorkSave(work); renderSidebar(); renderStatusbar();
       });
     };
