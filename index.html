@@ -1831,14 +1831,27 @@
     };
   }
 
+  const TOKEN_WEIGHTS = {
+    normal: { ko: 1.0, en: 0.3, num: 0.45, nl: 0.8, ws: 0.25, surr: 1.25, cjk: 1.15, sym: 0.65 },
+    strict: { ko: 1.3, en: 0.32, num: 0.5, nl: 0.9, ws: 0.3, surr: 1.5, cjk: 1.4, sym: 0.75 }
+  };
+
   function estimateTokens(text = '') {
     if (!text) return 0;
-    let hangul = 0;
+    const w = TOKEN_WEIGHTS[state.tokenMode] || TOKEN_WEIGHTS.normal;
+    let score = 0;
     for (let i = 0; i < text.length; i++) {
       const c = text.charCodeAt(i);
-      if ((c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x3131 && c <= 0x318E)) hangul++;
+      if ((c >= 0xAC00 && c <= 0xD7A3) || (c >= 0x3131 && c <= 0x318E)) score += w.ko;
+      else if ((c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A)) score += w.en;
+      else if (c >= 0x30 && c <= 0x39) score += w.num;
+      else if (c === 0x0A) score += w.nl;
+      else if (c === 0x20 || c === 0x09) score += w.ws;
+      else if (c >= 0xD800 && c <= 0xDFFF) score += w.surr;
+      else if (c >= 0x3000) score += w.cjk;
+      else score += w.sym;
     }
-    return Math.ceil(hangul * 0.65 + (text.length - hangul) * 0.28);
+    return Math.ceil(score);
   }
 
   function toast(msg) {
@@ -2129,6 +2142,7 @@
     previewWidth: Math.min(78, Math.max(20, Number(localStorage.getItem('ps_preview_w')) || 46)),
     previewHeight: Math.min(75, Math.max(20, Number(localStorage.getItem('ps_preview_h')) || 45)),
     tokenBudget: Math.max(500, Number(localStorage.getItem('ps_token_budget')) || 10000),
+    tokenMode: 'normal',
     templates: readJsonLS('ps_templates', []),
     defaultTemplateId: localStorage.getItem('ps_default_tpl_id') || '',
     selectedTemplateId: '',
@@ -5495,7 +5509,7 @@
 
     const sumEl = $('tokenSummary');
     sumEl.classList.toggle('over', stats.tokens > state.tokenBudget);
-    sumEl.innerHTML = `<strong>${fmtNum(stats.chars)}자</strong><span>입력</span><span class="tok-num">${fmtNum(stats.tokens)} 토큰</span>`;
+    sumEl.innerHTML = `<strong>${fmtNum(stats.chars)}자</strong><span>입력</span><span class="tok-num">${fmtNum(stats.tokens)} 토큰${state.tokenMode === 'strict' ? ' (보수)' : ''}</span>`;
     if (state.showTokenPopover) renderTokenPopover(stats, branch);
   }
 
@@ -5522,13 +5536,40 @@
               <span class="tp-val">${fmtNum(it.chars)}자 · ${fmtNum(it.tokens)}tok</span>
             </div>`).join('') : '<div style="padding:10px 4px;text-align:center;font-size:12px;color:var(--text-faint);">포함된 문서가 없습니다. 폴더 메뉴(⋯)에서 토큰 카운트를 켜주세요.</div>'}
         </div>
-        <div class="tp-budget-row">
-          <label for="tokenBudgetInput">목표 토큰 한도</label>
-          <input type="number" id="tokenBudgetInput" class="form-input" min="500" step="500" value="${state.tokenBudget}" style="width:104px;height:28px;font-size:12px;text-align:right;" />
+        <div class="tp-budget-row" style="flex-direction:column;align-items:stretch;gap:7px;">
+          <div class="tp-row" style="font-size:inherit;">
+            <span title="보통: Gemini·GPT-4o 기준 / 보수적: Claude·cl100k 기준">환산 기준</span>
+            <div class="seg-control dd-seg" style="width:104px;">
+              <button type="button" class="seg-btn ${state.tokenMode === 'normal' ? 'active' : ''}" data-tmode="normal">보통</button>
+              <button type="button" class="seg-btn ${state.tokenMode === 'strict' ? 'active' : ''}" data-tmode="strict">보수적</button>
+            </div>
+          </div>
+          <div class="tp-row" style="font-size:inherit;">
+            <label for="tokenBudgetInput">목표 토큰 한도</label>
+            <input type="number" id="tokenBudgetInput" class="form-input" min="500" step="500" value="${state.tokenBudget}" style="width:104px;height:28px;font-size:12px;text-align:right;" />
+          </div>
         </div>
       </div>`;
 
     $('tokenPopoverBox').onclick = (e) => {
+      const modeBtn = e.target.closest('[data-tmode]');
+      if (modeBtn) {
+        e.stopPropagation();
+        const next = modeBtn.dataset.tmode;
+        if (state.tokenMode === next) return;
+        state.tokenMode = next;
+        if (state.viewMode === 'textCards') {
+          renderMain();
+        } else {
+          renderStatusbar();
+          if (state.viewMode === 'editor') {
+            const mEl = $('editorItemMetric');
+            if (mEl && curItem) mEl.textContent = fmtMetric(curItem.content);
+            activeCompareRefresh?.(true);
+          }
+        }
+        return;
+      }
       const row = e.target.closest('[data-tp-item]');
       if (!row) return;
       state.activeFolderId = row.dataset.tpFolder;
