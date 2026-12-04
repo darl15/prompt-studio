@@ -512,6 +512,17 @@
       color: var(--accent-text);
       box-shadow: inset 0 0 0 1.5px var(--accent);
     }
+    .qd-item.qd-note::after {
+      content: "";
+      position: absolute; top: -1.5px; right: -1.5px; z-index: 2;
+      width: 8px; height: 8px; border-radius: 999px;
+      background: var(--emerald);
+      border: 1.5px solid var(--bg-app);
+      pointer-events: none;
+    }
+    .qd-item.qd-note.is-dirty::after {
+      background: var(--amber);
+    }
     .qd-item.qd-add {
       background: rgba(15, 23, 42, 0.04); color: var(--text-muted);
       box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08);
@@ -3289,6 +3300,12 @@
     if (!dot) return;
     const next = `pill-dot top-menu-dot ${getSyncDotClass()}`;
     if (dot.className !== next) dot.className = next;
+    if (state.quickDockOpen) {
+      const byId = new Map(state.works.map(w => [w.id, w]));
+      $('quickDock')?.querySelectorAll('[data-qnote]').forEach(el => {
+        el.classList.toggle('is-dirty', !!byId.get(el.dataset.qnote)?.dirty);
+      });
+    }
   }
 
   async function renderTopbar() {
@@ -6893,7 +6910,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     }
     if (notes.length) {
       sections.push(notes.map(n => `
-        <button type="button" class="qd-item qd-note ${!home && n.id === state.activeWorkId ? 'is-current' : ''}" style="--i:${animIdx++};" data-qnote="${escHtml(n.id)}" aria-label="${escHtml(n.title || '제목 없음')} (노트)">
+        <button type="button" class="qd-item qd-note ${!home && n.id === state.activeWorkId ? 'is-current' : ''} ${n.dirty ? 'is-dirty' : ''}" style="--i:${animIdx++};" data-qnote="${escHtml(n.id)}" aria-label="${escHtml(n.title || '제목 없음')} (노트)">
           <span class="qd-note-icon" style="display:inline-flex;pointer-events:none;">${ICONS.note}</span>
           <span class="qd-tip">${escHtml(n.title || '제목 없음')}</span>
         </button>`).join(''));
