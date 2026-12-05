@@ -4710,6 +4710,7 @@
               <span class="card-title">${escHtml(it.title || '제목 없음')}</span>
               ${isLore ? '' : `<span style="font-size:11px;color:var(--text-faint);margin-right:4px;">${fmtMetric(it.content)}</span>`}
               <div class="card-actions">
+                <button type="button" class="tree-mini-btn" data-cmp-card-open="${escHtml(it.id)}" title="분할 패널에서 단일 항목으로 열기">${ICONS.external}</button>
                 <button type="button" class="tree-mini-btn" data-cmp-card-copy="${escHtml(it.id)}" title="복사">${ICONS.copy}</button>
               </div>
             </div>
@@ -5316,6 +5317,19 @@
         mount();
       };
       bodyEl.onclick = (e) => {
+        const cardOpenBtn = e.target.closest('[data-cmp-card-open]');
+        if (cardOpenBtn && curTarget?.kind === 'folder') {
+          const picked = (curTarget.folder.items || []).find(x => x.id === cardOpenBtn.dataset.cmpCardOpen);
+          if (picked) {
+            const storeKey = getCompareStorageKey(work.id, cmpWork.id, cmpBranch?.id, leftMode, folder?.id, item?.id, activeBranch?.id);
+            curTarget = { kind: 'item', folder: curTarget.folder, item: picked };
+            state.compareItemMap.set(storeKey, `itm:${picked.id}`);
+            syncComparePinTarget();
+            renderItemBtnLabel();
+            updateCompareView(false);
+          }
+          return;
+        }
         const cardCopyBtn = e.target.closest('[data-cmp-card-copy]');
         if (cardCopyBtn && curTarget?.kind === 'folder') {
           const picked = (curTarget.folder.items || []).find(x => x.id === cardCopyBtn.dataset.cmpCardCopy);
