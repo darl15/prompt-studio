@@ -2163,11 +2163,6 @@
     }));
   }
 
-  function persistTemplates() {
-    localStorage.setItem('ps_templates', JSON.stringify(state.templates));
-    localStorage.setItem('ps_default_tpl_id', state.defaultTemplateId || '');
-  }
-
   const getDefaultTemplate = () => state.templates.find(t => t.id === state.defaultTemplateId) || null;
 
   function resolveTemplateById(tplId) {
@@ -2221,8 +2216,8 @@
     bannerDirty: localStorage.getItem('ps_banner_dirty') === '1',
     bannerRemoteSha: localStorage.getItem('ps_banner_sha') || '',
     quickLinks: readJsonLS('ps_quick_links', []),
-    quickLinksDirty: localStorage.getItem('ps_quick_links_dirty') === '1',
-    quickLinksRemoteSha: localStorage.getItem('ps_quick_links_sha') || '',
+    siteConfigDirty: localStorage.getItem('ps_site_config_dirty') === '1' || localStorage.getItem('ps_quick_links_dirty') === '1',
+    siteConfigRemoteSha: localStorage.getItem('ps_site_config_sha') || '',
     quickDockOpen: false,
     config: { owner: '', repo: '', branch: 'main', token: '', rememberPass: true },
     masterPass: '',
@@ -2456,10 +2451,13 @@
     localStorage.setItem('ps_banner_dirty', state.bannerDirty ? '1' : '0');
     localStorage.setItem('ps_banner_sha', state.bannerRemoteSha || '');
   };
-  const persistQuickLinks = () => {
+  const persistSiteConfig = () => {
     localStorage.setItem('ps_quick_links', JSON.stringify(state.quickLinks));
-    localStorage.setItem('ps_quick_links_dirty', state.quickLinksDirty ? '1' : '0');
-    localStorage.setItem('ps_quick_links_sha', state.quickLinksRemoteSha || '');
+    localStorage.setItem('ps_templates', JSON.stringify(state.templates));
+    localStorage.setItem('ps_default_tpl_id', state.defaultTemplateId || '');
+    localStorage.setItem('ps_site_config_dirty', state.siteConfigDirty ? '1' : '0');
+    localStorage.setItem('ps_site_config_sha', state.siteConfigRemoteSha || '');
+    localStorage.removeItem('ps_quick_links_dirty');
   };
   function normalizeShortcutUrl(raw = '') {
     const s = String(raw || '').trim();
@@ -3329,7 +3327,7 @@
 
   const getSyncDotClass = () => {
     if (state.isSyncing) return 'syncing';
-    const anyDirty = state.deletedQueue.length > 0 || state.bannerDirty || state.quickLinksDirty || (isHome() ? state.works.some(w => w.dirty) : !!getActiveWork()?.dirty);
+    const anyDirty = state.deletedQueue.length > 0 || state.bannerDirty || state.siteConfigDirty || (isHome() ? state.works.some(w => w.dirty) : !!getActiveWork()?.dirty);
     return anyDirty ? 'dirty' : (isGhReady() ? 'connected' : '');
   };
 
@@ -4330,7 +4328,7 @@
       const folderList = cur.folders.map(f => `${f.name}(${(f.items || []).length})`).join(' · ');
       $('tplSummaryNote').innerHTML = `
         <div><strong>선택 템플릿 구성 (${cur.folders.length}개 폴더):</strong> ${escHtml(folderList || '빈 구조')}</div>
-        <div style="margin-top:3px;color:var(--text-faint);">현재 분기(<strong>${escHtml(branch?.name || '')}</strong>)의 폴더·항목 구조를 템플릿으로 저장하거나 덮어씌울 수 있습니다.</div>`;
+        <div style="margin-top:3px;color:var(--text-faint);">현재 분기(<strong>${escHtml(branch?.name || '')}</strong>)의 폴더·항목 구조를 템플릿으로 저장하거나 덮어씌울 수 있습니다.${isGhReady() ? ' · GitHub(site/config.json) 자동 동기화' : ''}</div>`;
     };
 
     $('tplSelect').onchange = (e) => { state.selectedTemplateId = e.target.value; syncTemplateUI(); };
@@ -4361,9 +4359,8 @@
         }
         if (setDefault) state.defaultTemplateId = targetId;
         state.selectedTemplateId = targetId;
-        persistTemplates();
         syncTemplateUI();
-        toast(`'${cleanName}' 템플릿을 저장했습니다.${setDefault ? ' (새 작품 기본값 지정)' : ''}`);
+        saveSiteConfig(`'${cleanName}' 템플릿을 저장했습니다.${setDefault ? ' (새 작품 기본값 지정)' : ''}`);
       });
     };
 
@@ -4385,15 +4382,12 @@
     $('btnToggleDefaultTpl').onclick = () => {
       const cur = resolveTemplateById(state.selectedTemplateId);
       if (cur.isBuiltin) return;
-      if (state.defaultTemplateId === cur.id) {
-        state.defaultTemplateId = '';
-        toast('새 작품 기본 템플릿 지정을 해제했습니다.');
-      } else {
-        state.defaultTemplateId = cur.id;
-        toast(`이제 새 작품 생성 시 '${cur.name}' 템플릿으로 시작합니다.`);
-      }
-      persistTemplates();
+      const isUnset = state.defaultTemplateId === cur.id;
+      state.defaultTemplateId = isUnset ? '' : cur.id;
       syncTemplateUI();
+      saveSiteConfig(isUnset
+        ? '새 작품 기본 템플릿 지정을 해제했습니다.'
+        : `이제 새 작품 생성 시 '${cur.name}' 템플릿으로 시작합니다.`);
     };
 
     $('btnDeleteTemplate').onclick = () => {
@@ -4402,9 +4396,8 @@
       state.templates = state.templates.filter(t => t.id !== cur.id);
       if (state.defaultTemplateId === cur.id) state.defaultTemplateId = '';
       state.selectedTemplateId = state.defaultTemplateId || state.templates[0]?.id || BUILTIN_TPL_ID;
-      persistTemplates();
       syncTemplateUI();
-      toast('템플릿을 삭제했습니다.');
+      saveSiteConfig('템플릿을 삭제했습니다.');
     };
 
     syncTemplateUI();
@@ -6930,64 +6923,117 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     return '';
   }
 
-  /* ================= QUICK SHORTCUTS DOCK & SYNC ================= */
-  async function pushQuickLinksToGitHub() {
-    if (!state.quickLinks.length) {
-      await ghDeleteFile('site/links.json', 'Clear quick links');
-      state.quickLinksRemoteSha = '';
-      state.quickLinksDirty = false;
-      persistQuickLinks();
+  /* ================= SITE CONFIG & QUICK SHORTCUTS DOCK & SYNC ================= */
+  const buildSiteConfigPayload = () => ({
+    v: 1,
+    quickLinks: state.quickLinks,
+    templates: state.templates,
+    defaultTemplateId: state.defaultTemplateId || ''
+  });
+
+  function formatSiteConfigChange(chg) {
+    if (!chg) return [];
+    const out = [];
+    if (chg.links === 'updated') out.push('바로가기 업데이트');
+    else if (chg.links === 'cleared') out.push('바로가기 삭제 반영');
+    if (chg.templates === 'updated') out.push('템플릿 업데이트');
+    else if (chg.templates === 'cleared') out.push('템플릿 삭제 반영');
+    return out;
+  }
+
+  async function pushSiteConfigToGitHub() {
+    if (!state.quickLinks.length && !state.templates.length) {
+      await ghDeleteFile('site/config.json', 'Clear site config');
+      state.siteConfigRemoteSha = '';
+      state.siteConfigDirty = false;
+      persistSiteConfig();
       return;
     }
     const res = await ghPutFile(
-      'site/links.json',
-      utf8ToB64(JSON.stringify(state.quickLinks, null, 2)),
-      `Update quick links (${new Date().toLocaleString('ko-KR')})`
+      'site/config.json',
+      utf8ToB64(JSON.stringify(buildSiteConfigPayload(), null, 2)),
+      `Update site config (${new Date().toLocaleString('ko-KR')})`
     );
-    state.quickLinksRemoteSha = res?.content?.sha || '';
-    state.quickLinksDirty = false;
-    persistQuickLinks();
+    state.siteConfigRemoteSha = res?.content?.sha || '';
+    state.siteConfigDirty = false;
+    persistSiteConfig();
   }
 
-  function applyRemoteQuickLinks(linksFile, remoteValid) {
-    if (linksFile === undefined || state.quickLinksDirty) return '';
-    if (linksFile && linksFile.content !== undefined) {
-      if (state.quickLinksRemoteSha && linksFile.sha && state.quickLinksRemoteSha === linksFile.sha) return '';
-      let remoteList;
-      try { remoteList = JSON.parse(b64ToUtf8(linksFile.content)); } catch { return ''; }
-      if (!Array.isArray(remoteList)) return '';
-      const sanitized = remoteList
-        .filter(x => x && typeof x.url === 'string' && normalizeShortcutUrl(x.url))
-        .map(x => ({
-          id: String(x.id || uid('lnk')),
-          title: String(x.title || getShortcutHost(x.url) || '바로가기'),
-          url: normalizeShortcutUrl(x.url),
-          ...(x.icon ? { icon: String(x.icon) } : {})
-        }));
-      const changed = JSON.stringify(sanitized) !== JSON.stringify(state.quickLinks);
-      state.quickLinks = sanitized;
-      state.quickLinksRemoteSha = linksFile.sha || '';
-      state.quickLinksDirty = false;
-      persistQuickLinks();
-      return changed ? 'updated' : '';
+  function applyRemoteSiteConfig(configFile, remoteValid) {
+    if (configFile === undefined || state.siteConfigDirty) return null;
+    if (configFile && configFile.content !== undefined) {
+      if (state.siteConfigRemoteSha && configFile.sha && state.siteConfigRemoteSha === configFile.sha) return null;
+      let raw;
+      try { raw = JSON.parse(b64ToUtf8(configFile.content)); } catch { return null; }
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+
+      const nextLinks = Array.isArray(raw.quickLinks)
+        ? raw.quickLinks
+            .filter(x => x && typeof x.url === 'string' && normalizeShortcutUrl(x.url))
+            .map(x => ({
+              id: String(x.id || uid('lnk')),
+              title: String(x.title || getShortcutHost(x.url) || '바로가기'),
+              url: normalizeShortcutUrl(x.url),
+              ...(x.icon ? { icon: String(x.icon) } : {})
+            }))
+        : state.quickLinks;
+
+      const nextTemplates = Array.isArray(raw.templates)
+        ? raw.templates
+            .filter(t => t && typeof t.name === 'string' && Array.isArray(t.folders))
+            .map(t => ({
+              id: String(t.id || uid('tpl')),
+              name: t.name,
+              folders: t.folders,
+              updatedAt: Number(t.updatedAt) || Date.now()
+            }))
+        : state.templates;
+
+      const rawDefId = typeof raw.defaultTemplateId === 'string' ? raw.defaultTemplateId : state.defaultTemplateId;
+      const nextDefId = nextTemplates.some(t => t.id === rawDefId) ? rawDefId : '';
+
+      const linksChanged = JSON.stringify(nextLinks) !== JSON.stringify(state.quickLinks);
+      const templatesChanged = JSON.stringify(nextTemplates) !== JSON.stringify(state.templates)
+        || nextDefId !== (state.defaultTemplateId || '');
+
+      state.quickLinks = nextLinks;
+      state.templates = nextTemplates;
+      state.defaultTemplateId = nextDefId;
+      state.siteConfigRemoteSha = configFile.sha || '';
+      state.siteConfigDirty = false;
+      persistSiteConfig();
+
+      if (!linksChanged && !templatesChanged) return null;
+      return {
+        links: linksChanged ? (nextLinks.length ? 'updated' : 'cleared') : '',
+        templates: templatesChanged ? (nextTemplates.length || nextDefId ? 'updated' : 'cleared') : ''
+      };
     }
-    if (linksFile === null && remoteValid && state.quickLinks.length) {
+    if (configFile === null && remoteValid && state.siteConfigRemoteSha) {
+      const hadLinks = state.quickLinks.length > 0;
+      const hadTemplates = state.templates.length > 0 || !!state.defaultTemplateId;
       state.quickLinks = [];
-      state.quickLinksRemoteSha = '';
-      persistQuickLinks();
-      return 'cleared';
+      state.templates = [];
+      state.defaultTemplateId = '';
+      state.siteConfigRemoteSha = '';
+      persistSiteConfig();
+      if (!hadLinks && !hadTemplates) return null;
+      return {
+        links: hadLinks ? 'cleared' : '',
+        templates: hadTemplates ? 'cleared' : ''
+      };
     }
-    return '';
+    return null;
   }
 
-  async function saveQuickLinks(localMsg) {
-    state.quickLinksDirty = true;
-    persistQuickLinks();
+  async function saveSiteConfig(localMsg, { refreshDock = false } = {}) {
+    state.siteConfigDirty = true;
+    persistSiteConfig();
     updateTopbarStatusDot();
-    if (state.quickDockOpen) renderQuickDock(false);
+    if (refreshDock && state.quickDockOpen) renderQuickDock(false);
     if (isGhReady() && navigator.onLine) {
       await runSync(async () => {
-        await pushQuickLinksToGitHub();
+        await pushSiteConfigToGitHub();
         toast(`${localMsg} (GitHub 반영)`);
       }, {
         busyMsg: `${localMsg} (동기화 후 반영해 주세요)`,
@@ -7016,7 +7062,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
       { id: 'url', label: '사이트 주소 (URL)', value: editItem?.url || '', placeholder: 'https://...' },
       { id: 'icon', label: '아이콘 (선택 · 이미지 URL 또는 1글자, 비우면 파비콘 자동)', value: editItem?.icon || '', placeholder: '비워두면 사이트 파비콘 자동 적용' },
       { id: 'hint', type: 'note', label: isGhReady()
-        ? `GitHub(${state.config.repo}/site/links.json)에 자동 연동됩니다. 아이콘을 우클릭하거나 꾹 누르면 수정·순서 변경·삭제할 수 있습니다.`
+        ? `GitHub(${state.config.repo}/site/config.json)에 자동 연동됩니다. 아이콘을 우클릭하거나 꾹 누르면 수정·순서 변경·삭제할 수 있습니다.`
         : '아이콘을 우클릭하거나 꾹 누르면 수정·순서 변경·삭제할 수 있습니다.' }
     ], async ({ title, url, icon }) => {
       const cleanUrl = normalizeShortcutUrl(url);
@@ -7027,10 +7073,10 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
         editItem.title = cleanTitle;
         editItem.url = cleanUrl;
         if (cleanIcon) editItem.icon = cleanIcon; else delete editItem.icon;
-        await saveQuickLinks(`'${cleanTitle}' 바로가기를 수정했습니다.`);
+        await saveSiteConfig(`'${cleanTitle}' 바로가기를 수정했습니다.`, { refreshDock: true });
       } else {
         state.quickLinks.push({ id: uid('lnk'), title: cleanTitle, url: cleanUrl, ...(cleanIcon ? { icon: cleanIcon } : {}) });
-        await saveQuickLinks(`'${cleanTitle}' 바로가기를 추가했습니다.`);
+        await saveSiteConfig(`'${cleanTitle}' 바로가기를 추가했습니다.`, { refreshDock: true });
       }
     });
   }
@@ -7060,7 +7106,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     const shift = (d) => async () => {
       closeDropdown();
       shiftArray(state.quickLinks, idx, d);
-      await saveQuickLinks('바로가기 순서를 변경했습니다.');
+      await saveSiteConfig('바로가기 순서를 변경했습니다.', { refreshDock: true });
     };
     if (menu.querySelector('#qlUp')) menu.querySelector('#qlUp').onclick = shift(-1);
     if (menu.querySelector('#qlDown')) menu.querySelector('#qlDown').onclick = shift(1);
@@ -7068,7 +7114,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
       closeDropdown();
       if (!confirm(`'${link.title}' 바로가기를 삭제할까요?`)) return;
       state.quickLinks = state.quickLinks.filter(x => x.id !== link.id);
-      await saveQuickLinks('바로가기를 삭제했습니다.');
+      await saveSiteConfig('바로가기를 삭제했습니다.', { refreshDock: true });
     };
   }
 
@@ -7331,10 +7377,10 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
   async function pullAllFromGitHub({ auto = false, overwriteIds = null } = {}) {
     const overwriteSet = overwriteIds?.length ? new Set(overwriteIds) : null;
     const branch = ghBranch();
-    const [list, bannerFile, linksFile] = await Promise.all([
+    const [list, bannerFile, configFile] = await Promise.all([
       ghGetFile('works', branch),
       ghGetFile('site/banner.html', branch).catch(() => undefined),
-      ghGetFile('site/links.json', branch).catch(() => undefined)
+      ghGetFile('site/config.json', branch).catch(() => undefined)
     ]);
     let remoteFiles = [], remoteValid = false;
     if (Array.isArray(list)) {
@@ -7346,16 +7392,16 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
         if (!auto) toast('원격 레포 또는 브랜치를 찾을 수 없습니다.');
         return;
       }
-      const bEarly = applyRemoteBanner(bannerFile, true);
-      const lEarly = applyRemoteQuickLinks(linksFile, true);
       if (!state.works.some(w => !w.dirty)) {
-        if (bEarly || lEarly) {
+        const bEarly = applyRemoteBanner(bannerFile, true);
+        const cEarly = applyRemoteSiteConfig(configFile, true);
+        if (bEarly || cEarly) {
           renderTopbar();
-          if (isHome()) renderMain();
-          if (state.quickDockOpen && lEarly) renderQuickDock(false);
+          if (isHome() || (state.viewMode === 'charInfo' && cEarly?.templates)) renderMain();
+          if (state.quickDockOpen && cEarly?.links) renderQuickDock(false);
           const ep = [];
           if (bEarly) ep.push(`배너 ${bEarly === 'cleared' ? '삭제 반영' : '업데이트'}`);
-          if (lEarly) ep.push(`바로가기 ${lEarly === 'cleared' ? '삭제 반영' : '업데이트'}`);
+          ep.push(...formatSiteConfigChange(cEarly));
           toast(auto ? `자동 동기화 · ${ep.join(' · ')}` : `동기화 완료 · ${ep.join(' · ')}`);
         } else if (!auto) {
           toast('원격 레포에 works/ 폴더가 아직 없습니다.');
@@ -7368,7 +7414,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     }
 
     const bannerChange = applyRemoteBanner(bannerFile, remoteValid);
-    const linksChange = applyRemoteQuickLinks(linksFile, remoteValid);
+    const configChange = applyRemoteSiteConfig(configFile, remoteValid);
 
     const remoteIdSet = new Set(remoteFiles.map(f => f.name.replace(/\.json$/, '')));
     const localById = new Map(state.works.map(w => [w.id, w]));
@@ -7494,11 +7540,11 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     if (state.deletedQueue.length !== prevDelLen || deletedQueueChanged) saveDeletedQueue();
 
     if (activeWorkChanged) state.editingCardIds.clear();
-    const totalChanged = added + updated + overwritten + removed + (bannerChange ? 1 : 0) + (linksChange ? 1 : 0);
+    const totalChanged = added + updated + overwritten + removed + (bannerChange ? 1 : 0) + (configChange ? 1 : 0);
     if (totalChanged > 0 || prevDelLen !== state.deletedQueue.length) {
-      if (isHome() || activeWorkRemoved || activeWorkChanged) renderAll();
+      if (isHome() || activeWorkRemoved || activeWorkChanged || (state.viewMode === 'charInfo' && configChange?.templates)) renderAll();
       else { renderTopbar(); renderSidebar(); renderStatusbar(); }
-      if (state.quickDockOpen && (linksChange || added || updated || overwritten || removed)) renderQuickDock(false);
+      if (state.quickDockOpen && (configChange?.links || added || updated || overwritten || removed)) renderQuickDock(false);
     } else {
       updateTopbarStatusDot();
     }
@@ -7509,8 +7555,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     if (removed) parts.push(`원격 삭제 반영 ${removed}건`);
     if (bannerChange === 'updated') parts.push('배너 업데이트');
     else if (bannerChange === 'cleared') parts.push('배너 삭제 반영');
-    if (linksChange === 'updated') parts.push('바로가기 업데이트');
-    else if (linksChange === 'cleared') parts.push('바로가기 삭제 반영');
+    parts.push(...formatSiteConfigChange(configChange));
     if (skippedDirty && (!auto || totalChanged > 0)) parts.push(`수정중 ${skippedDirty}건 보호`);
     if (skippedLocked) parts.push(`암호화 ${skippedLocked}건 생략`);
 
@@ -7747,19 +7792,19 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     $('btnPushAll').onclick = () => {
       const dirtyWorks = state.works.filter(w => w.dirty);
       const pushBanner = state.bannerDirty;
-      const pushLinks = state.quickLinksDirty;
-      if (!dirtyWorks.length && !state.deletedQueue.length && !pushBanner && !pushLinks) return toast('변경된 항목이 없습니다.');
+      const pushConfig = state.siteConfigDirty || (!state.siteConfigRemoteSha && (state.quickLinks.length > 0 || state.templates.length > 0));
+      if (!dirtyWorks.length && !state.deletedQueue.length && !pushBanner && !pushConfig) return toast('변경된 항목이 없습니다.');
       runSync(async () => {
         toast('변경된 항목 GitHub 반영 중...');
         for (const w of dirtyWorks) await pushWorkToGitHub(w, { skipRender: true });
         const delCnt = await flushDeletedToGitHub();
         if (pushBanner) await pushBannerToGitHub();
-        if (pushLinks) await pushQuickLinksToGitHub();
+        if (pushConfig) await pushSiteConfigToGitHub();
         const parts = [];
         if (dirtyWorks.length) parts.push(`수정된 ${dirtyWorks.length}개 업로드`);
         if (delCnt) parts.push(`원격 삭제 ${delCnt}건`);
         if (pushBanner) parts.push('배너 반영');
-        if (pushLinks) parts.push('바로가기 반영');
+        if (pushConfig) parts.push('설정·템플릿 반영');
         toast(parts.length ? `${parts.join(' · ')} 완료!` : '동기화 완료!');
       }, {
         btn: $('btnPushAll'),
