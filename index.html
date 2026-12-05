@@ -6108,8 +6108,10 @@
 
     menu.querySelectorAll('[data-pick-br]').forEach(b => {
       b.onclick = () => {
-        work.activeBranchId = b.dataset.pickBr;
-        scheduleWorkSave(work);
+        if (work.activeBranchId !== b.dataset.pickBr) {
+          work.activeBranchId = b.dataset.pickBr;
+          scheduleWorkSave(work, false, false);
+        }
         enterWork(work.id, work.isNote ? 'auto' : 'charInfo');
       };
     });
