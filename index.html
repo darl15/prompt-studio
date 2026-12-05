@@ -18,7 +18,7 @@
 - ASSET IMAGE HANDLING / RENDER TOPBAR & SIDEBAR (syncSelectionUI) / MAIN VIEWS
 - HOME GALLERY VIEW / CHARACTER INFO VIEW / Card View / createCompareController / Single Item Editor + HTML/JSX Split Preview & Cross-Work/Note/Same-Branch Compare
 - TOKEN MINI-BAR STATUSBAR & POPOVER / DRAG & DROP + ORDERING LOGIC
-- DROPDOWNS & MODALS (openImportModal) / EXPORT & TEXT SERIALIZER / GITHUB SYNC & HISTORY DIFF 
+- DROPDOWNS & MODALS (openImportModal) / EXPORT & TEXT SERIALIZER / GITHUB SYNC & HISTORY DIFF
 - SITE CONFIG & QUICK SHORTCUTS DOCK & SYNC (saveSiteConfig / openQuickNoteMenu) / RENDER ALL & GLOBAL EVENTS / BOOTSTRAP
 -->
 <!DOCTYPE html>
@@ -2194,7 +2194,7 @@
     viewMode: 'home', // 'home' | 'charInfo' | 'editor' | 'loreCards' | 'textCards'
     activeFolderId: null, activeItemId: null,
     searchQuery: '', searchScope: 'current',
-    homeQuery: '', homeFilter: 'all', homeTag: '', homeSort: 'updated', homeTagsExpanded: false, charTagsExpanded: false,
+    homeQuery: '', homeFilter: 'all', homeTag: '', homeSort: localStorage.getItem('ps_home_sort') || 'updated', homeTagsExpanded: false, charTagsExpanded: false,
     hiddenTags: new Set(readJsonLS('ps_hidden_tags', [])),
     galleryView: localStorage.getItem('ps_gallery_view') === 'vertical' ? 'vertical' : 'default',
     stealthMode: localStorage.getItem('ps_stealth_mode') === '1',
@@ -2393,9 +2393,8 @@
   }
 
   function scheduleWorkSave(work, createSnapshot = false, markDirty = true) {
-    if (!work) return;
-    work.updatedAt = Date.now();
-    if (markDirty) work.dirty = true;
+  if (!work) return;
+  if (markDirty) { work.updatedAt = Date.now(); work.dirty = true; }
     updateTopbarStatusDot();
     clearTimeout(saveTimers.get(work.id));
     saveTimers.set(work.id, setTimeout(async () => {
@@ -3690,6 +3689,7 @@
     list.sort((a, b) => {
       if (!!a.work.pinned !== !!b.work.pinned) return a.work.pinned ? -1 : 1;
       if (!!a.work.dirty !== !!b.work.dirty) return a.work.dirty ? -1 : 1;
+      if (state.homeSort === 'modified') return (b.work.updatedAt || getWorkCreatedAt(b.work)) - (a.work.updatedAt || getWorkCreatedAt(a.work));
       if (state.homeSort === 'oldest') return getWorkCreatedAt(a.work) - getWorkCreatedAt(b.work);
       if (state.homeSort === 'title') return (a.work.title || '').localeCompare(b.work.title || '', 'ko');
       if (state.homeSort === 'tokens') return b.stats.tokens - a.stats.tokens;
@@ -3742,7 +3742,7 @@
               <label class="home-sort-wrap" aria-label="작품 정렬">
                 <span class="hide-xs">정렬</span>
                 <select class="home-sort-select" id="homeSortSelect" aria-label="정렬">
-                  ${[['updated', '최신순'], ['oldest', '오래된 순'], ['title', '제목순'], ['tokens', '토큰순'], ['branches', '분기순']].map(([v, l]) =>
+                  ${[['updated', '최신순'], ['title', '제목순'], ['modified', '수정일순'], ['oldest', '오래된 순'], ['tokens', '토큰순'], ['branches', '분기순']].map(([v, l]) =>
                     `<option value="${v}" ${state.homeSort === v ? 'selected' : ''}>${l}</option>`).join('')}
                 </select>
               </label>
@@ -3804,12 +3804,13 @@
       const items = getFilteredHomeWorks(statsMap);
       const isStealth = state.stealthMode;
       const isVertical = !isStealth && state.galleryView === 'vertical';
+      const isModSort = state.homeSort === 'modified', dateLabel = isModSort ? '수정일' : '생성일';
       const grid = $('galleryGrid');
       grid.classList.toggle('is-stealth', isStealth);
       grid.classList.toggle('is-vertical', isVertical);
       grid.innerHTML = items.length ? items.map(({ work: w, stats }) => {
         const tags = w.tags || [], shownTags = tags.slice(0, 3), extraTags = tags.length - shownTags.length;
-        const dateStr = new Date(getWorkCreatedAt(w) || Date.now()).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' });
+        const dateStr = new Date((isModSort ? (w.updatedAt || getWorkCreatedAt(w)) : getWorkCreatedAt(w)) || Date.now()).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' });
         const titleHtml = escHtml(w.title || '제목 없음');
         const menuBtnHtml = `<button type="button" class="tree-mini-btn" data-gmenu="${w.id}" title="작품 메뉴">${ICONS.moreV}</button>`;
         const tagLinksHtml = shownTags.map(t => `<span class="gallery-tag-link ${state.homeTag === t ? 'active' : ''}" data-pick-tag="${escHtml(t)}" title="클릭: 필터 · 꾹 누르기: 태그 숨김">#${escHtml(t)}</span>`).join('');
@@ -3831,7 +3832,7 @@
                 <div class="gallery-tags">${tagLinksHtml}${extraTags > 0 ? `<span class="stealth-tag-more">+${extraTags}</span>` : ''}</div>
                 <div class="gallery-foot-sub stealth-foot">
                   <div class="stealth-foot-meta">
-                    <span title="생성일">${dateStr}</span><span>·</span>
+                    <span title="${dateLabel}">${dateStr}</span><span>·</span>
                     <span>${tokStr} 토큰</span><span>·</span>
                     <span class="stealth-branch" title="플랫폼 분기 수">${ICONS.branch}<span>${branchCnt}</span></span>
                   </div>
@@ -3862,7 +3863,7 @@
               <div class="gallery-tags">${tagLinksHtml}${extraTags > 0 ? `<span>+${extraTags}</span>` : ''}</div>
               <div class="gallery-foot-sub">
                 <span>${tokStr} 토큰</span><span>·</span>
-                <span title="생성일">${dateStr}</span>
+                <span title="${dateLabel}">${dateStr}</span>
               </div>
             </div>
           </article>`;
@@ -3969,7 +3970,11 @@
       });
     };
 
-    $('homeSortSelect').onchange = (e) => { state.homeSort = e.target.value; renderGrid(); };
+    $('homeSortSelect').onchange = (e) => {
+      state.homeSort = e.target.value;
+      localStorage.setItem('ps_home_sort', state.homeSort);
+      renderGrid();
+    };
     if ($('btnHomeSyncDel')) {
       $('btnHomeSyncDel').onclick = () => runSync(async () => {
         toast('GitHub 원격 삭제 반영 중...');
