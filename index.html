@@ -1314,11 +1314,18 @@
     }
     .dropdown-menu.cmp-item-menu .dd-item svg,
     .dropdown-menu.cmp-item-menu .dd-folder-btn svg { width: 12.5px; height: 12.5px; }
-    .dropdown-menu.dd-select { padding: 5px; min-width: 148px; max-width: min(440px, calc(100vw - 16px)); }
-    .dropdown-menu.dd-select .dd-sep { margin: 4px 4px; }
-    .dropdown-menu.dd-select .dd-label { padding: 5px 8px 3px; font-size: 10px; }
-    .dropdown-menu.dd-select .dd-item { min-height: 32px; padding: 6px 10px; border-radius: 8px; gap: 10px; }
-    .dropdown-menu.dd-select .dd-item svg { width: 13.5px; height: 13.5px; flex-shrink: 0; }
+    .dropdown-menu.dd-select {
+      display: flex; flex-direction: column; gap: 1px;
+      padding: 4px; border-radius: 11px;
+      min-width: 96px; max-width: min(320px, calc(100vw - 16px));
+    }
+    .dropdown-menu.dd-select > * { flex-shrink: 0; }
+    .dropdown-menu.dd-select .dd-sep { margin: 3px 4px; }
+    .dropdown-menu.dd-select .dd-label { padding: 4px 8px 2px; font-size: 10px; }
+    .dropdown-menu.dd-select .dd-item {
+      display: flex; min-height: 28px; padding: 4px 9px; border-radius: 7px; gap: 12px;
+    }
+    .dropdown-menu.dd-select .dd-item svg { width: 13px; height: 13px; flex-shrink: 0; }
 
     .dd-item.dd-row { display: flex; align-items: center; cursor: default; }
     .dd-item.dd-row:hover { background: transparent; }
@@ -4041,7 +4048,7 @@
         const valEl = $('homeSortVal');
         if (valEl) valEl.textContent = opt.label;
         renderGrid();
-      }, { align: 'right', minWidth: 148 }));
+      }, { align: 'right', matchWidth: true, minWidth: 108 }));
     };
     if ($('btnHomeSyncDel')) {
       $('btnHomeSyncDel').onclick = () => runSync(async () => {
@@ -4558,7 +4565,7 @@
           <div class="dd-sep"></div>
           <button type="button" class="dd-item" id="cardMoreSub"><span>${isLore ? 'CSV 내보내기' : '폴더 전체 복사'}</span>${isLore ? ICONS.table : ICONS.copy}</button>
           <button type="button" class="dd-item" id="cardMoreTxt"><span>TXT 내보내기</span>${ICONS.download}</button>
-        `, 'dd-select', { align: 'right', minWidth: 184 });
+        `, 'dd-select', { align: 'right', minWidth: 152 });
         menu.querySelector('#cardMoreCompare').onclick = () => { closeDropdown(); toggleCardCompare(); };
         menu.querySelector('#cardMoreSub').onclick = () => { closeDropdown(); runCardSubAction(); };
         menu.querySelector('#cardMoreTxt').onclick = () => { closeDropdown(); runCardExportTxt(); };
@@ -5567,7 +5574,7 @@
         item.type = val;
         scheduleWorkSave(work);
         renderAll();
-      }, { align: 'right', minWidth: 132 }));
+      }, { align: 'right', minWidth: 96 }));
     };
     $('btnCopyItem').onclick = copyItemContent;
     $('btnExportItemTxt').onclick = exportItemTxt;
@@ -5641,7 +5648,7 @@
           <div class="dd-sep"></div>
           <button type="button" class="dd-item" id="edMoreCopy"><span>복사</span>${ICONS.copy}</button>
           <button type="button" class="dd-item" id="edMoreTxt"><span>TXT 내보내기</span>${ICONS.download}</button>
-        `, 'dd-select', { align: 'right', minWidth: 184 });
+        `, 'dd-select', { align: 'right', minWidth: 152 });
         menu.querySelector('#edMoreFind').onclick = () => { closeDropdown(); setFindOpen(!state.showEditorFind); };
         menu.querySelector('#edMorePanel').onclick = () => { closeDropdown(); toggleEditorPanel(); };
         menu.querySelector('#edMoreCopy').onclick = () => { closeDropdown(); copyItemContent(); };
@@ -6239,7 +6246,14 @@
     menu.style.cssText = 'left:0;top:0;';
     $('dropdownRoot').appendChild(menu);
     const r = anchorEl.getBoundingClientRect();
-    if (opts.matchWidth) menu.style.minWidth = `${Math.max(opts.minWidth || 148, Math.round(r.width))}px`;
+    const maxAllowedW = Math.max(120, window.innerWidth - 16);
+    if (opts.matchWidth) {
+      const targetW = Math.min(Math.max(opts.minWidth || 96, Math.round(r.width)), maxAllowedW);
+      menu.style.minWidth = `${targetW}px`;
+      menu.style.maxWidth = `${Math.min(Math.max(targetW, 280), maxAllowedW)}px`;
+    } else if (opts.minWidth) {
+      menu.style.minWidth = `${Math.min(opts.minWidth, maxAllowedW)}px`;
+    }
     let mr = menu.getBoundingClientRect();
     const preferredLeft = opts.align === 'right' ? (r.right - mr.width) : r.left;
     menu.style.left = `${Math.max(8, Math.min(preferredLeft, window.innerWidth - mr.width - 8))}px`;
