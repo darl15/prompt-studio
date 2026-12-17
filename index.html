@@ -592,15 +592,6 @@
       background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); transform: translateY(-1px);
     }
     .topbar:not(.in-work) .top-menu-dot { top: 5px; right: 5px; border: 1.5px solid var(--bg-app); }
-    .topbar:not(.in-work) .home-banner-btn {
-      width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 9px;
-      background: var(--home-panel); color: var(--text-secondary);
-      transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
-    }
-    .topbar:not(.in-work) .home-banner-btn:hover {
-      background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); transform: translateY(-1px);
-    }
-    .topbar:not(.in-work) .home-banner-btn.has-banner { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-text); }
 
     .home-scroll { flex: 1; overflow-y: auto; background: var(--home-canvas); }
     .home-wrap {
@@ -616,16 +607,18 @@
       color: var(--text-muted); font-size: 12px; font-weight: 680; font-variant-numeric: tabular-nums; flex-shrink: 0;
     }
     .home-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
-    .home-sort-wrap {
-      height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 11px;
+    .home-sort-btn {
+      height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px 0 11px;
       border: 1px solid var(--border); border-radius: 9px; background: var(--home-panel);
-      color: var(--text-muted); font-size: 11px; font-weight: 600; white-space: nowrap;
-      transition: border-color .16s ease, box-shadow .16s ease;
+      color: var(--text-muted); font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer;
+      transition: background .16s ease, border-color .16s ease, box-shadow .16s ease;
     }
-    .home-sort-wrap:focus-within { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-ring); }
-    .home-sort-select {
-      height: 32px; min-width: 68px; padding: 0 14px 0 0; border: 0; border-radius: 0; outline: none; cursor: pointer;
-      background: transparent; color: var(--text-main); font-size: 12px; font-weight: 650;
+    .home-sort-btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+    .home-sort-btn:focus-visible, .home-sort-btn.dd-open {
+      outline: none; border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-ring);
+    }
+    .home-sort-val {
+      color: var(--text-main); font-size: 12px; font-weight: 650; letter-spacing: -.015em;
     }
     .home-new-work-btn {
       height: 34px; padding: 0 13px; border-radius: 9px; font-size: 12.5px; font-weight: 680; letter-spacing: -.02em;
@@ -1280,7 +1273,7 @@
     .dropdown-menu {
       position: fixed; min-width: 224px; max-width: min(280px, calc(100vw - 16px)); max-height: 380px; overflow-y: auto;
       background: var(--bg-app); border: 1px solid var(--home-line); border-radius: 14px;
-      box-shadow: 0 18px 48px rgba(15, 23, 42, .16); padding: 7px; z-index: 100;
+      box-shadow: 0 18px 48px rgba(15, 23, 42, .16); padding: 7px; z-index: 250;
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
     }
     .dd-label { padding: 7px 10px 5px; font-size: 9.5px; color: var(--text-faint); font-weight: 800; letter-spacing: .09em; }
@@ -1313,6 +1306,11 @@
     }
     .dropdown-menu.cmp-item-menu .dd-item svg,
     .dropdown-menu.cmp-item-menu .dd-folder-btn svg { width: 12.5px; height: 12.5px; }
+    .dropdown-menu.dd-select { padding: 5px; min-width: 148px; max-width: min(440px, calc(100vw - 16px)); }
+    .dropdown-menu.dd-select .dd-sep { margin: 4px 4px; }
+    .dropdown-menu.dd-select .dd-label { padding: 5px 8px 3px; font-size: 10px; }
+    .dropdown-menu.dd-select .dd-item { min-height: 32px; padding: 6px 10px; border-radius: 8px; gap: 10px; }
+    .dropdown-menu.dd-select .dd-item svg { width: 13.5px; height: 13.5px; flex-shrink: 0; }
 
     .dd-item.dd-row { display: flex; align-items: center; cursor: default; }
     .dd-item.dd-row:hover { background: transparent; }
@@ -1376,6 +1374,28 @@
       background: var(--bg-app); color: var(--text-main); font-size: 13px; outline: none;
       transition: border-color 0.14s ease, box-shadow 0.14s ease;
     }
+    .ui-select-btn {
+      height: 34px; padding: 0 9px 0 10px; border: 1px solid var(--border); border-radius: 7px;
+      background: var(--bg-app); color: var(--text-main); font-size: 13px; font-weight: 500;
+      display: inline-flex; align-items: center; justify-content: space-between; gap: 7px;
+      min-width: 0; max-width: 100%; text-align: left; cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .ui-select-btn:hover:not(:disabled) { background: var(--bg-hover); border-color: var(--border-strong); }
+    .ui-select-btn:focus-visible, .ui-select-btn.dd-open {
+      outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-ring);
+    }
+    .ui-select-btn:disabled { opacity: 0.58; cursor: default; pointer-events: none; }
+    .ui-select-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ui-select-chev {
+      flex-shrink: 0; opacity: 0.6; display: inline-flex; align-items: center;
+      transition: transform 0.16s ease, opacity 0.16s ease;
+    }
+    .ui-select-btn.dd-open .ui-select-chev,
+    .home-sort-btn.dd-open .ui-select-chev { transform: rotate(180deg); opacity: 0.9; }
+    .ui-select-btn.ui-select-sm { height: 28px; padding: 0 7px 0 9px; border-radius: 6px; font-size: 12px; gap: 5px; }
+    .ui-select-btn.tpl-select { height: 32px; }
+    .form-row > .ui-select-btn { width: 100%; }
     .form-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-secondary); cursor: pointer; }
 
     /* History & Diff */
@@ -1498,7 +1518,6 @@
       .qd-tray { border-radius: 15px; }
       .qd-item { border-radius: 10px; }
       .topbar:not(.in-work) #btnTopMenu { width: 35px; height: 35px; }
-      .topbar:not(.in-work) .home-banner-btn { width: 32px; height: 32px; border-radius: 8px; }
 
       .home-wrap { padding: 14px 14px 48px; gap: 12px; }
       .home-toolbar { gap: 8px; flex-wrap: wrap; }
@@ -1506,8 +1525,8 @@
       .home-toolbar-title h1 { font-size: 17.5px; }
       .home-title-count { height: 20px; min-width: 21px; padding: 0 6px; font-size: 11px; }
       .home-controls { gap: 6px; margin-left: auto; }
-      .home-sort-wrap { height: 32px; padding: 0 6px 0 9px; border-radius: 8px; }
-      .home-sort-select { height: 30px; min-width: 62px; padding-right: 12px; font-size: 11.5px; }
+      .home-sort-btn { height: 32px; padding: 0 7px 0 9px; border-radius: 8px; gap: 5px; }
+      .home-sort-val { font-size: 11.5px; }
       .home-new-work-btn { height: 32px; padding: 0 10px; border-radius: 8px; font-size: 11.5px; }
       .home-delete-sync { height: 32px; padding: 0 8px; border-radius: 8px; font-size: 11px; }
       .home-filter-bar { padding: 10px; border-radius: 13px; gap: 9px; }
@@ -1566,7 +1585,7 @@
     @media (max-width: 380px) {
       .home-toolbar-title h1 { font-size: 16.5px; }
       .home-controls { gap: 5px; }
-      .home-sort-wrap { padding: 0 4px 0 7px; }
+      .home-sort-btn { padding: 0 6px 0 8px; }
       .home-new-work-btn { padding: 0 9px; }
       .home-new-work-btn span { font-size: 11px; }
     }
@@ -1584,7 +1603,6 @@
       <button class="btn btn-ghost" id="btnHistory" title="GitHub 커밋 및 로컬 스냅샷 비교"></button>
     </div>
     <div class="topbar-right">
-      <button class="btn btn-ghost btn-icon home-banner-btn hidden" id="btnTopBanner" title="홈 배너 HTML 편집" aria-label="홈 배너 편집"></button>
       <button class="btn btn-primary home-new-work-btn hidden" id="btnTopNewWork" title="새 작품 만들기"></button>
       <button class="btn btn-ghost btn-icon top-menu-btn" id="btnTopMenu" title="설정 및 메뉴" aria-label="설정 및 메뉴"></button>
       <button class="btn btn-primary" id="btnGitSave" title="GitHub에 커밋 저장 (Ctrl+S)"></button>
@@ -1756,12 +1774,12 @@
     <div class="modal-body">
       <div class="import-grid">
         <div class="form-row">
-          <label for="impSourceWork">원본 작품</label>
-          <select class="form-select" id="impSourceWork"></select>
+          <label>원본 작품</label>
+          <button type="button" class="ui-select-btn" id="impSourceWork" aria-haspopup="listbox" aria-expanded="false" aria-label="원본 작품"></button>
         </div>
         <div class="form-row">
-          <label for="impSourceBranch">원본 분기</label>
-          <select class="form-select" id="impSourceBranch"></select>
+          <label>원본 분기</label>
+          <button type="button" class="ui-select-btn" id="impSourceBranch" aria-haspopup="listbox" aria-expanded="false" aria-label="원본 분기"></button>
         </div>
       </div>
       <div class="banner-stealth-note hidden" id="impEncWarn">
@@ -1779,8 +1797,8 @@
         <div class="import-tree" id="impTreeList"></div>
       </div>
       <div class="form-row">
-        <label for="impDestTarget">가져올 위치 (현재 분기)</label>
-        <select class="form-select" id="impDestTarget"></select>
+        <label>가져올 위치 (현재 분기)</label>
+        <button type="button" class="ui-select-btn" id="impDestTarget" aria-haspopup="listbox" aria-expanded="false" aria-label="가져올 위치 (현재 분기)"></button>
       </div>
     </div>
     <div class="modal-foot" style="justify-content:space-between;">
@@ -1875,6 +1893,20 @@
   const WORK_TOPBAR_IDS = ['btnToggleSidebar', 'btnWorkQuickDock', 'wrapWorkMenu', 'wrapBranchMenu', 'btnHistory', 'btnGitSave'];
   const CFG_TEXT_MAP = [['cfgOwner', 'owner'], ['cfgRepo', 'repo'], ['cfgBranch', 'branch'], ['cfgToken', 'token']];
   const BUILTIN_TPL_ID = '__builtin__';
+  const HOME_SORT_OPTS = [
+    { value: 'updated', label: '최신순' },
+    { value: 'title', label: '제목순' },
+    { value: 'modified', label: '수정일순' },
+    { value: 'oldest', label: '오래된 순' },
+    { value: 'tokens', label: '토큰순' },
+    { value: 'branches', label: '분기순' }
+  ];
+  const ITEM_TYPE_OPTS = [
+    { value: 'text', label: '텍스트' },
+    { value: 'lorebook', label: '로어북' },
+    { value: 'html', label: 'HTML' },
+    { value: 'jsx', label: 'JSX' }
+  ];
 
   /* ================= HELPERS ================= */
   const $ = (id) => document.getElementById(id);
@@ -1889,6 +1921,7 @@
   const isTouchDevice = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || !!window.matchMedia?.('(pointer: coarse)').matches;
   const closeSidebarOnMobile = () => { if (isMobile()) state.sidebarCollapsed = true; };
   const toggleModal = (id, open = false) => {
+    if (!open) closeDropdown();
     $(id).classList.toggle('open', open);
     if (id === 'modalBanner' && !open) {
       const shell = $('bannerPreviewShell');
@@ -3323,7 +3356,6 @@
       btnToggleSidebar: ICONS.sidebar,
       btnWorkQuickDock: ICONS.quickDock,
       btnHistory: `${ICONS.history}<span class="hide-xs">이전 작업내역</span>`,
-      btnTopBanner: ICONS.banner,
       btnTopNewWork: `${ICONS.plus}<span>새 작품</span>`,
       btnTopMenu: `${ICONS.settings}<span class="pill-dot top-menu-dot" id="topMenuDot"></span>`,
       btnGitSave: `${ICONS.save}<span class="hide-xs">저장</span>`,
@@ -3369,8 +3401,6 @@
     $('topbar').classList.toggle('in-work', !home);
     WORK_TOPBAR_IDS.forEach(id => $(id).classList.toggle('hidden', home));
     $('homeBrandTitle').classList.toggle('hidden', !home);
-    $('btnTopBanner').classList.toggle('hidden', !home);
-    $('btnTopBanner').classList.toggle('has-banner', !!state.bannerHtml.trim());
     $('btnTopNewWork').classList.toggle('hidden', !home);
     if (renderTopbar._prevHome !== undefined && renderTopbar._prevHome !== home) closeQuickDock();
     renderTopbar._prevHome = home;
@@ -3760,13 +3790,11 @@
             </div>
             <div class="home-controls">
               ${state.deletedQueue.length ? `<button class="btn btn-sm home-delete-sync" id="btnHomeSyncDel">${ICONS.cloud}<span>삭제 반영 (${state.deletedQueue.length})</span></button>` : ''}
-              <label class="home-sort-wrap" aria-label="작품 정렬">
+              <button type="button" class="home-sort-btn" id="homeSortBtn" aria-label="작품 정렬" aria-haspopup="listbox" aria-expanded="false">
                 <span class="hide-xs">정렬</span>
-                <select class="home-sort-select" id="homeSortSelect" aria-label="정렬">
-                  ${[['updated', '최신순'], ['title', '제목순'], ['modified', '수정일순'], ['oldest', '오래된 순'], ['tokens', '토큰순'], ['branches', '분기순']].map(([v, l]) =>
-                    `<option value="${v}" ${state.homeSort === v ? 'selected' : ''}>${l}</option>`).join('')}
-                </select>
-              </label>
+                <span class="home-sort-val" id="homeSortVal">${escHtml((HOME_SORT_OPTS.find(o => o.value === state.homeSort) || HOME_SORT_OPTS[0]).label)}</span>
+                <span class="ui-select-chev">${ICONS.chevDown}</span>
+              </button>
             </div>
           </header>
 
@@ -3991,10 +4019,16 @@
       });
     };
 
-    $('homeSortSelect').onchange = (e) => {
-      state.homeSort = e.target.value;
-      localStorage.setItem('ps_home_sort', state.homeSort);
-      renderGrid();
+    $('homeSortBtn').onclick = (e) => {
+      e.stopPropagation();
+      toggleDropdown(e.currentTarget, (a) => openSelectDropdown(a, HOME_SORT_OPTS, state.homeSort, (val, opt) => {
+        if (state.homeSort === val) return;
+        state.homeSort = val;
+        localStorage.setItem('ps_home_sort', val);
+        const valEl = $('homeSortVal');
+        if (valEl) valEl.textContent = opt.label;
+        renderGrid();
+      }, { align: 'right', minWidth: 148 }));
     };
     if ($('btnHomeSyncDel')) {
       $('btnHomeSyncDel').onclick = () => runSync(async () => {
@@ -4171,7 +4205,7 @@
           </div>
           <div class="tpl-box">
             <div class="tpl-controls-row">
-              <select class="form-select tpl-select" id="tplSelect" aria-label="템플릿 선택"></select>
+              <button type="button" class="ui-select-btn tpl-select" id="tplSelect" aria-label="템플릿 선택" aria-haspopup="listbox" aria-expanded="false"></button>
               <button class="btn btn-sm btn-primary" id="btnSaveTemplate">${ICONS.save}<span>템플릿 저장</span></button>
               <button class="btn btn-sm" id="btnApplyTemplate">${ICONS.refresh}<span>템플릿 불러오기</span></button>
               <button class="btn btn-sm" id="btnToggleDefaultTpl"></button>
@@ -4332,16 +4366,19 @@
     }
     bindExpandToggle('btnToggleCharTags', 'charTagsRow', 'charTagsExpanded');
 
+    const getTplOpts = () => [
+      ...state.templates.map(t => ({ value: t.id, label: `${t.id === state.defaultTemplateId ? '★ ' : ''}${t.name}` })),
+      { value: BUILTIN_TPL_ID, label: '앱 기본 폴더 (초기값)' }
+    ];
+
     /* Template Section Logic */
     const syncTemplateUI = () => {
       const activeDef = getDefaultTemplate();
       $('tplDefaultLabel').textContent = `새 작품 기본값: ${activeDef ? activeDef.name : '앱 기본 폴더'}`;
 
-      const sel = $('tplSelect');
-      sel.innerHTML = [
-        ...state.templates.map(t => `<option value="${t.id}" ${t.id === state.selectedTemplateId ? 'selected' : ''}>${t.id === state.defaultTemplateId ? '★ ' : ''}${escHtml(t.name)}</option>`),
-        `<option value="${BUILTIN_TPL_ID}" ${state.selectedTemplateId === BUILTIN_TPL_ID ? 'selected' : ''}>앱 기본 폴더 (초기값)</option>`
-      ].join('');
+      const opts = getTplOpts();
+      const curOpt = opts.find(o => o.value === state.selectedTemplateId) || opts[opts.length - 1];
+      setSelectBtnLabel($('tplSelect'), curOpt?.label || '앱 기본 폴더 (초기값)');
 
       const cur = resolveTemplateById(state.selectedTemplateId);
       const isDef = !cur.isBuiltin && cur.id === state.defaultTemplateId;
@@ -4357,7 +4394,14 @@
         <div style="margin-top:3px;color:var(--text-faint);">현재 분기(<strong>${escHtml(branch?.name || '')}</strong>)의 폴더·항목 구조를 템플릿으로 저장하거나 덮어씌울 수 있습니다.${isGhReady() ? ' · GitHub(site/config.json) 자동 동기화' : ''}</div>`;
     };
 
-    $('tplSelect').onchange = (e) => { state.selectedTemplateId = e.target.value; syncTemplateUI(); };
+    $('tplSelect').onclick = (e) => {
+      e.stopPropagation();
+      toggleDropdown(e.currentTarget, (a) => openSelectDropdown(a, getTplOpts(), state.selectedTemplateId, (val) => {
+        if (state.selectedTemplateId === val) return;
+        state.selectedTemplateId = val;
+        syncTemplateUI();
+      }, { matchWidth: true }));
+    };
 
     $('btnSaveTemplate').onclick = () => {
       if (!branch) return;
@@ -5396,10 +5440,10 @@
         </div>
         <div class="main-tools">
           <span class="item-inline-metric hide-xs" id="editorItemMetric">${fmtMetric(item.content)}</span>
-          <select class="form-select" id="editorItemType" style="height:28px;font-size:12px;padding:0 8px;">
-            ${[['text', '텍스트'], ['lorebook', '로어북'], ['html', 'HTML'], ['jsx', 'JSX']].map(([v, l]) =>
-              `<option value="${v}" ${item.type === v ? 'selected' : ''}>${l}</option>`).join('')}
-          </select>
+          <button type="button" class="ui-select-btn ui-select-sm" id="editorItemType" aria-label="항목 유형" aria-haspopup="listbox" aria-expanded="false">
+            <span class="ui-select-text">${escHtml((ITEM_TYPE_OPTS.find(o => o.value === item.type) || ITEM_TYPE_OPTS[0]).label)}</span>
+            <span class="ui-select-chev">${ICONS.chevDown}</span>
+          </button>
           <button class="btn btn-sm ${state.showEditorFind ? 'btn-accent-soft' : ''}" id="btnToggleFind" title="편집기 내 검색/바꾸기 (Ctrl+F)">${ICONS.search}</button>
           ${isCode
             ? `<button class="btn btn-sm" id="btnTogglePreview"></button>`
@@ -5445,7 +5489,15 @@
     const titleInput = $('editorItemTitle');
     titleInput.onfocus = () => tryAutoCatchItemTitle(titleInput, work, item);
     titleInput.oninput = (e) => { item.title = e.target.value; scheduleWorkSave(work); renderSidebar(); };
-    $('editorItemType').onchange = (e) => { item.type = e.target.value; scheduleWorkSave(work); renderAll(); };
+    $('editorItemType').onclick = (e) => {
+      e.stopPropagation();
+      toggleDropdown(e.currentTarget, (a) => openSelectDropdown(a, ITEM_TYPE_OPTS, item.type, (val) => {
+        if (item.type === val) return;
+        item.type = val;
+        scheduleWorkSave(work);
+        renderAll();
+      }, { align: 'right', minWidth: 132 }));
+    };
     $('btnCopyItem').onclick = () => copyText(item.content || '', `'${item.title}' 내용을 복사했습니다.`);
     $('btnExportItemTxt').onclick = () => downloadFile(`${item.title || 'prompt'}.txt`, (isLore && item.keywords ? `[키워드] ${item.keywords}\n\n` : '') + (item.content || ''));
 
@@ -6067,22 +6119,87 @@
 
   /* ================= DROPDOWNS & MODALS ================= */
   let activeDropdownAnchor = null;
-  const closeDropdown = () => { activeDropdownAnchor = null; $('dropdownRoot').innerHTML = ''; };
+  const closeDropdown = () => {
+    if (activeDropdownAnchor) {
+      activeDropdownAnchor.classList?.remove('dd-open');
+      if (activeDropdownAnchor.hasAttribute?.('aria-expanded')) activeDropdownAnchor.setAttribute('aria-expanded', 'false');
+    }
+    activeDropdownAnchor = null;
+    $('dropdownRoot').innerHTML = '';
+  };
   const toggleDropdown = (anchorEl, openFn) => {
     if (activeDropdownAnchor === anchorEl) closeDropdown();
     else openFn(anchorEl);
   };
 
-  function showDropdown(anchorEl, html, extraClass = '') {
+  function showDropdown(anchorEl, html, extraClass = '', opts = {}) {
     closeDropdown();
     activeDropdownAnchor = anchorEl;
+    if (anchorEl) {
+      anchorEl.classList?.add('dd-open');
+      if (anchorEl.hasAttribute?.('aria-expanded')) anchorEl.setAttribute('aria-expanded', 'true');
+    }
     const cls = extraClass ? `dropdown-menu ${extraClass}` : 'dropdown-menu';
     const menu = Object.assign(document.createElement('div'), { className: cls, innerHTML: html });
     menu.style.cssText = 'left:0;top:0;';
     $('dropdownRoot').appendChild(menu);
-    const r = anchorEl.getBoundingClientRect(), mr = menu.getBoundingClientRect();
-    menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - mr.width - 8))}px`;
-    menu.style.top = `${r.bottom + 5 + mr.height > window.innerHeight - 8 ? Math.max(8, r.top - mr.height - 5) : r.bottom + 5}px`;
+    const r = anchorEl.getBoundingClientRect();
+    if (opts.matchWidth) menu.style.minWidth = `${Math.max(opts.minWidth || 148, Math.round(r.width))}px`;
+    let mr = menu.getBoundingClientRect();
+    const preferredLeft = opts.align === 'right' ? (r.right - mr.width) : r.left;
+    menu.style.left = `${Math.max(8, Math.min(preferredLeft, window.innerWidth - mr.width - 8))}px`;
+    const spaceBelow = Math.max(0, window.innerHeight - r.bottom - 13);
+    const spaceAbove = Math.max(0, r.top - 13);
+    const openUp = r.bottom + 5 + mr.height > window.innerHeight - 8 && spaceAbove > spaceBelow;
+    const availH = Math.max(120, openUp ? spaceAbove : spaceBelow);
+    if (mr.height > availH) {
+      menu.style.maxHeight = `${Math.min(380, availH)}px`;
+      mr = menu.getBoundingClientRect();
+    }
+    menu.style.top = `${openUp ? Math.max(8, r.top - mr.height - 5) : Math.min(r.bottom + 5, Math.max(8, window.innerHeight - mr.height - 8))}px`;
+    return menu;
+  }
+
+  const setSelectBtnLabel = (btn, label) => {
+    if (!btn) return;
+    btn.innerHTML = `<span class="ui-select-text">${escHtml(label || '')}</span><span class="ui-select-chev">${ICONS.chevDown}</span>`;
+  };
+
+  function openSelectDropdown(anchorEl, items, currentValue, onSelect, opts = {}) {
+    const flat = [];
+    const renderOpt = (o) => {
+      const idx = flat.length;
+      flat.push(o);
+      const isSel = o.value === currentValue;
+      return `
+        <button type="button" role="option" aria-selected="${isSel ? 'true' : 'false'}" class="dd-item ${isSel ? 'active' : ''}" data-sel-idx="${idx}">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(o.label)}</span>
+          ${isSel ? ICONS.check : ''}
+        </button>`;
+    };
+    const html = (items || []).map(entry => {
+      if (entry.sep) return '<div class="dd-sep"></div>';
+      if (Array.isArray(entry.options)) {
+        return `<div class="dd-label">${escHtml(entry.group || '')}</div>${entry.options.map(renderOpt).join('')}`;
+      }
+      return renderOpt(entry);
+    }).join('');
+    const menu = showDropdown(
+      anchorEl,
+      html || '<div style="padding:8px 10px;font-size:12px;color:var(--text-faint);">선택 가능한 항목이 없습니다.</div>',
+      `dd-select${opts.extraClass ? ` ${opts.extraClass}` : ''}`,
+      opts
+    );
+    menu.setAttribute('role', 'listbox');
+    menu.querySelectorAll('[data-sel-idx]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const picked = flat[Number(btn.dataset.selIdx)];
+        closeDropdown();
+        if (picked) onSelect(picked.value, picked);
+      };
+    });
+    menu.querySelector('.dd-item.active')?.scrollIntoView({ block: 'nearest' });
     return menu;
   }
 
@@ -6377,7 +6494,11 @@
             <button type="button" class="seg-btn ${state.galleryView === 'default' ? 'active' : ''}" data-gview="default">기본</button>
             <button type="button" class="seg-btn ${state.galleryView === 'vertical' ? 'active' : ''}" data-gview="vertical">세로형</button>
           </div>
-        </div>` : (work ? `
+        </div>
+        <button type="button" class="dd-item" id="tmBanner">
+          <span>배너 편집</span>
+          ${ICONS.banner}
+        </button>` : (work ? `
         <div class="dd-label">${work.isNote ? '현재 노트' : '현재 작품'}</div>
         <button class="dd-item" id="tmEnc">
           <span>암호화 저장</span>
@@ -6424,6 +6545,8 @@
       toast(work.isNote ? '노트 모드 ON · 홈 갤러리에서 숨기고 바로가기 독에 표시합니다.' : '노트 모드 OFF · 홈 갤러리에 다시 표시합니다.');
     });
     menu.querySelector('#tmSettings').onclick = () => { closeDropdown(); openSettingsModal(); };
+    const tmBanner = menu.querySelector('#tmBanner');
+    if (tmBanner) tmBanner.onclick = () => { closeDropdown(); closeQuickDock(); openBannerModal(); };
     bindKeepOpen('[data-gview]', (btn) => {
       const next = btn.dataset.gview;
       if (state.galleryView === next) return false;
@@ -6485,15 +6608,31 @@
         ? `<label class="form-check"><input type="checkbox" id="fm_${f.id}" ${f.checked ? 'checked' : ''} /><span>${escHtml(f.label)}</span></label>`
         : `<div class="form-row"><label>${escHtml(f.label)}</label>${
             f.type === 'select'
-              ? `<select class="form-select" id="fm_${f.id}">${f.options.map(o => `<option value="${o.value}" ${o.value === f.value ? 'selected' : ''}>${escHtml(o.label)}</option>`).join('')}</select>`
+              ? (() => {
+                  const selOpt = f.options.find(o => o.value === f.value) || f.options[0];
+                  const selVal = selOpt ? selOpt.value : '';
+                  const selLbl = selOpt ? selOpt.label : '';
+                  return `<button type="button" class="ui-select-btn" id="fm_${f.id}" data-sel-val="${escHtml(selVal)}" aria-haspopup="listbox" aria-expanded="false"><span class="ui-select-text">${escHtml(selLbl)}</span><span class="ui-select-chev">${ICONS.chevDown}</span></button>`;
+                })()
               : `<input class="form-input" id="fm_${f.id}" value="${escHtml(f.value || '')}" placeholder="${escHtml(f.placeholder || '')}" />`
           }</div>`
     ).join('');
+    fields.filter(f => f.type === 'select').forEach(f => {
+      const btn = $(`fm_${f.id}`);
+      if (!btn) return;
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        toggleDropdown(btn, (a) => openSelectDropdown(a, f.options, btn.dataset.selVal || '', (val, opt) => {
+          btn.dataset.selVal = val;
+          setSelectBtnLabel(btn, opt.label);
+        }, { matchWidth: true }));
+      };
+    });
     toggleModal('modalForm', true);
     $('formModalSubmit').onclick = () => {
       const vals = Object.fromEntries(fields.filter(f => f.type !== 'note').map(f => {
         const el = $(`fm_${f.id}`);
-        return [f.id, f.type === 'checkbox' ? el.checked : el.value];
+        return [f.id, f.type === 'checkbox' ? el.checked : f.type === 'select' ? (el.dataset.selVal || '') : el.value];
       }));
       toggleModal('modalForm', false);
       onSubmit(vals);
@@ -6516,6 +6655,8 @@
     let srcBranchId = (srcWorkId === curWork.id
       ? (curWork.branches.find(b => b.id !== curBranch.id)?.id || curBranch.id)
       : (getActiveBranch(defaultWork)?.id || defaultWork.branches[0]?.id || ''));
+    let destTargetVal = (presetDestFolderId && curBranch.folders.some(f => f.id === presetDestFolderId)) ? presetDestFolderId : '__merge__';
+    let workOpts = [], branchOpts = [], destOpts = [];
     let filterQuery = '';
     const checkedItems = new Set();
     const checkedEmptyFolders = new Set();
@@ -6530,14 +6671,16 @@
     };
 
     const renderWorkOptions = () => {
-      workSel.innerHTML = sortedWorks.map(w => {
+      workOpts = sortedWorks.map(w => {
         const marks = [];
         if (w.isNote) marks.push('노트');
         if (w.id === curWork.id) marks.push('현재 작품');
         if (w.encrypted) marks.push('암호화');
         const suffix = marks.length ? ` (${marks.join(' · ')})` : '';
-        return `<option value="${escHtml(w.id)}" ${w.id === srcWorkId ? 'selected' : ''}>${escHtml(w.title || '제목 없음')}${suffix}</option>`;
-      }).join('');
+        return { value: w.id, label: `${w.title || '제목 없음'}${suffix}` };
+      });
+      const cur = workOpts.find(o => o.value === srcWorkId) || workOpts[0];
+      setSelectBtnLabel(workSel, cur?.label || '작품 선택');
     };
 
     const renderBranchOptions = () => {
@@ -6548,26 +6691,31 @@
           ? (branches.find(b => b.id !== curBranch.id)?.id || branches[0]?.id || '')
           : (sw?.activeBranchId || branches[0]?.id || ''));
       }
-      brSel.innerHTML = branches.map(b => {
+      branchOpts = branches.map(b => {
         const isSame = sw?.id === curWork.id && b.id === curBranch.id;
-        return `<option value="${escHtml(b.id)}" ${b.id === srcBranchId ? 'selected' : ''}>${escHtml(b.name)}${isSame ? ' (현재 분기)' : ''}</option>`;
-      }).join('');
+        return { value: b.id, label: `${b.name}${isSame ? ' (현재 분기)' : ''}` };
+      });
+      const cur = branchOpts.find(o => o.value === srcBranchId) || branchOpts[0];
+      setSelectBtnLabel(brSel, cur?.label || '분기 없음');
+      brSel.disabled = branchOpts.length === 0;
       warnEl.classList.toggle('hidden', !(sw?.encrypted && !curWork.encrypted));
     };
 
     const renderDestOptions = () => {
-      const existingOpts = curBranch.folders.map(f =>
-        `<option value="${escHtml(f.id)}">${escHtml(f.name)} (${kindLabel(f.kind)})</option>`
-      ).join('');
-      destSel.innerHTML = `
-        <option value="__merge__">같은 이름·유형 폴더에 합치기 (없으면 새 폴더)</option>
-        <option value="__new__">항상 새 폴더로 추가 (원본 폴더 유지)</option>
-        ${existingOpts ? `<optgroup label="현재 분기의 기존 폴더에 바로 넣기">${existingOpts}</optgroup>` : ''}`;
-      if (presetDestFolderId && curBranch.folders.some(f => f.id === presetDestFolderId)) {
-        destSel.value = presetDestFolderId;
-      } else {
-        destSel.value = '__merge__';
+      const existingOpts = curBranch.folders.map(f => ({
+        value: f.id,
+        label: `${f.name} (${kindLabel(f.kind)})`
+      }));
+      destOpts = [
+        { value: '__merge__', label: '같은 이름·유형 폴더에 합치기 (없으면 새 폴더)' },
+        { value: '__new__', label: '항상 새 폴더로 추가 (원본 폴더 유지)' }
+      ];
+      if (existingOpts.length) {
+        destOpts.push({ sep: true }, { group: '현재 분기의 기존 폴더에 바로 넣기', options: existingOpts });
       }
+      destTargetVal = (presetDestFolderId && curBranch.folders.some(f => f.id === presetDestFolderId)) ? presetDestFolderId : '__merge__';
+      const cur = destOpts.find(o => o.value === destTargetVal) || existingOpts.find(o => o.value === destTargetVal) || destOpts[0];
+      setSelectBtnLabel(destSel, cur?.label || '');
     };
 
     const getVisibleFolders = (sb) => {
@@ -6584,7 +6732,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
 
     const updateSummary = () => {
       const sb = getSrcBranch();
-      const destVal = destSel.value;
+      const destVal = destTargetVal;
       const allowEmpty = destVal === '__merge__' || destVal === '__new__';
       let folderCnt = 0, itemCnt = 0;
       for (const f of (sb?.folders || [])) {
@@ -6607,7 +6755,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     const renderTree = () => {
       const prevScroll = treeEl.scrollTop;
       const sb = getSrcBranch();
-      const destVal = destSel.value;
+      const destVal = destTargetVal;
       const allowEmpty = destVal === '__merge__' || destVal === '__new__';
       const visible = getVisibleFolders(sb);
 
@@ -6665,23 +6813,41 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
       renderTree();
     };
 
-    workSel.onchange = () => {
-      srcWorkId = workSel.value;
-      srcBranchId = '';
-      renderBranchOptions();
-      resetSelectionAndRender();
+    workSel.onclick = (e) => {
+      e.stopPropagation();
+      toggleDropdown(workSel, (a) => openSelectDropdown(a, workOpts, srcWorkId, (val, opt) => {
+        if (val === srcWorkId) return;
+        srcWorkId = val;
+        srcBranchId = '';
+        setSelectBtnLabel(workSel, opt.label);
+        renderBranchOptions();
+        resetSelectionAndRender();
+      }, { matchWidth: true }));
     };
-    brSel.onchange = () => {
-      srcBranchId = brSel.value;
-      resetSelectionAndRender();
+    brSel.onclick = (e) => {
+      e.stopPropagation();
+      toggleDropdown(brSel, (a) => openSelectDropdown(a, branchOpts, srcBranchId, (val, opt) => {
+        if (val === srcBranchId) return;
+        srcBranchId = val;
+        setSelectBtnLabel(brSel, opt.label);
+        resetSelectionAndRender();
+      }, { matchWidth: true }));
     };
-    destSel.onchange = () => renderTree();
+    destSel.onclick = (e) => {
+      e.stopPropagation();
+      toggleDropdown(destSel, (a) => openSelectDropdown(a, destOpts, destTargetVal, (val, opt) => {
+        if (val === destTargetVal) return;
+        destTargetVal = val;
+        setSelectBtnLabel(destSel, opt.label);
+        renderTree();
+      }, { matchWidth: true }));
+    };
     filterInp.value = '';
     filterInp.oninput = (e) => { filterQuery = e.target.value; renderTree(); };
 
     $('btnImpSelectAll').onclick = () => {
       const sb = getSrcBranch();
-      const allowEmpty = destSel.value === '__merge__' || destSel.value === '__new__';
+      const allowEmpty = destTargetVal === '__merge__' || destTargetVal === '__new__';
       for (const { folder: f, items } of getVisibleFolders(sb)) {
         if (!(f.items || []).length) { if (allowEmpty) checkedEmptyFolders.add(f.id); }
         else items.forEach(it => checkedItems.add(itemKey(f.id, it.id)));
@@ -6741,7 +6907,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     confirmBtn.onclick = async () => {
       const sw = getSrcWork(), sb = getSrcBranch();
       if (!sw || !sb) return;
-      const destVal = destSel.value;
+      const destVal = destTargetVal;
       const allowEmpty = destVal === '__merge__' || destVal === '__new__';
 
       // Build immutable copy plan before mutating (safe even when importing within the same branch)
@@ -7813,7 +7979,6 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
     $('btnWorkMenu').onclick = (e) => { e.stopPropagation(); closeQuickDock(); toggleDropdown(e.currentTarget, openWorkMenu); };
     $('btnBranchMenu').onclick = (e) => { e.stopPropagation(); closeQuickDock(); toggleDropdown(e.currentTarget, openBranchMenu); };
     $('btnQuickDock').onclick = toggleQuickDock;
-    $('btnTopBanner').onclick = () => { closeQuickDock(); openBannerModal(); };
     $('btnSaveBanner').onclick = async () => {
       const nextHtml = $('bannerCodeInput').value;
       const changed = nextHtml !== state.bannerHtml;
@@ -8140,6 +8305,7 @@ ${it.keywords || ''}`.toLowerCase().includes(q));
         if (e.repeat || document.querySelector('.modal-backdrop.open')) return;
         saveActiveWorkToGitHub();
       } else if (e.key === 'Escape') {
+        if (activeDropdownAnchor) { closeDropdown(); return; }
         if (state.viewMode === 'editor' && state.showEditorFind && editorFindCtrl) editorFindCtrl.close();
         if (isSelectingItems()) { clearItemSelection(); syncSelectionUI(); }
         closeDropdown(); closeTokenPopover(); closeQuickDock();
