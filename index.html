@@ -424,6 +424,14 @@
     .crumb-title-input:hover { border-color: var(--border); }
     .crumb-title-input:focus { border-color: var(--accent); background: var(--bg-sidebar); }
     .main-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .show-xs { display: none !important; }
+    .crumb-folder-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .tools-more-btn { position: relative; width: 28px; padding: 0; }
+    .tools-more-dot {
+      position: absolute; top: 3px; right: 3px; width: 6px; height: 6px;
+      border-radius: 999px; background: var(--accent);
+      box-shadow: 0 0 0 1.5px var(--bg-app); pointer-events: none;
+    }
 
     /* ================= HOME GALLERY ================= */
     .topbar:not(.in-work) {
@@ -1495,14 +1503,19 @@
     }
     @media (max-width: 680px) {
       .hide-xs { display: none !important; }
+      .show-xs { display: inline-flex !important; }
       .topbar.in-work { padding: 0 6px; gap: 4px; }
       .topbar.in-work .topbar-left, .topbar.in-work .topbar-right { gap: 4px; }
       .topbar.in-work .btn { padding: 0 6px; gap: 4px; font-size: 12.5px; }
       .topbar.in-work .btn-icon { width: 30px; height: 30px; padding: 0; }
       .topbar.in-work .topbar-work-name { max-width: 62px; }
       .topbar-branch-name { max-width: 54px; }
+      .main-header { flex-wrap: nowrap; padding: 6px 10px; gap: 6px; }
+      .crumb-folder { padding: 3px 6px; max-width: 96px; }
+      .crumb-title-input { min-width: 0; width: 0; font-size: 13.5px; padding: 2px 4px; }
+      .main-tools { flex-wrap: nowrap; flex-shrink: 0; gap: 4px; }
       .main-tools .btn-sm { padding: 0 7px; }
-      .crumb-folder { padding: 3px 6px; }
+      .main-tools .tools-more-btn { width: 28px; padding: 0; }
       .char-info-top, .char-info-section { padding: 14px 16px; }
       .cards-scroll { padding: 12px; }
       .lore-grid { grid-template-columns: 1fr; }
@@ -4489,9 +4502,10 @@
         </div>
         <div class="main-tools">
           <button class="btn btn-sm" id="btnCardAdd" title="${isLore ? '로어북 추가' : '항목 추가'}">${ICONS.plus}<span class="hide-xs">${isLore ? '로어북 추가' : '항목 추가'}</span></button>
-          <button class="btn btn-sm" id="btnCardCompare"></button>
-          <button class="btn btn-sm" id="btnCardSubAction" title="${isLore ? 'CSV 내보내기' : '폴더 전체 복사'}">${isLore ? `${ICONS.table}<span class="hide-xs">CSV 내보내기</span>` : `${ICONS.copy}<span class="hide-xs">폴더 전체 복사</span>`}</button>
-          <button class="btn btn-sm" id="btnCardExportTxt" title="폴더 전체 TXT 내보내기">${ICONS.download}<span class="hide-xs">TXT</span></button>
+          <button class="btn btn-sm hide-xs" id="btnCardCompare"></button>
+          <button class="btn btn-sm hide-xs" id="btnCardSubAction" title="${isLore ? 'CSV 내보내기' : '폴더 전체 복사'}">${isLore ? `${ICONS.table}<span class="hide-xs">CSV 내보내기</span>` : `${ICONS.copy}<span class="hide-xs">폴더 전체 복사</span>`}</button>
+          <button class="btn btn-sm hide-xs" id="btnCardExportTxt" title="폴더 전체 TXT 내보내기">${ICONS.download}<span class="hide-xs">TXT</span></button>
+          <button type="button" class="btn btn-sm tools-more-btn show-xs" id="btnCardMore" title="도구 메뉴" aria-label="폴더 카드 도구 메뉴" aria-haspopup="menu" aria-expanded="false">${ICONS.more}<span class="tools-more-dot hidden" id="cardMoreDot"></span></button>
         </div>
       </div>
       <div class="editor-stage" id="editorStage">
@@ -4500,12 +4514,27 @@
         </div>
       </div>`;
 
-    const cmpCtrl = createCompareController({ work, folder, toggleBtnId: 'btnCardCompare' });
-    $('btnCardCompare').onclick = () => {
+    let cmpCtrl = null;
+    const syncCardMoreBtn = () => {
+      const btn = $('btnCardMore');
+      if (!btn) return;
+      const cmpOn = !!state.showBranchCompare && !!cmpCtrl?.hasCompareTarget;
+      btn.classList.toggle('btn-accent-soft', cmpOn);
+      $('cardMoreDot')?.classList.toggle('hidden', !cmpOn);
+    };
+    const toggleCardCompare = () => {
       if (!cmpCtrl.hasCompareTarget) return toast('비교할 다른 폴더나 작품/노트가 없습니다.');
       state.showBranchCompare = !state.showBranchCompare;
       cmpCtrl.mount();
     };
+    const runCardSubAction = () => {
+      if (isLore) exportLorebookCsv(work, folder);
+      else copyText(folder.items.map(it => `# ${it.title}\n${it.content || ''}`).join('\n\n---\n\n'), `'${folder.name}' 전체 내용을 복사했습니다.`);
+    };
+    const runCardExportTxt = () => exportFolderTxt(work, folder);
+
+    cmpCtrl = createCompareController({ work, folder, toggleBtnId: 'btnCardCompare', onSyncState: syncCardMoreBtn });
+    $('btnCardCompare').onclick = toggleCardCompare;
 
     $('btnCardAdd').onclick = () => {
       const it = mkItem(`${isLore ? '새 로어북' : '새 항목'} ${folder.items.length + 1}`, isLore ? 'lorebook' : 'text');
@@ -4514,11 +4543,28 @@
       scheduleWorkSave(work); renderSidebar(); renderCardsView(main, work, folder, isLore);
       $('cardsList')?.lastElementChild?.scrollIntoView({ block: 'nearest' });
     };
-    $('btnCardSubAction').onclick = () => {
-      if (isLore) exportLorebookCsv(work, folder);
-      else copyText(folder.items.map(it => `# ${it.title}\n${it.content || ''}`).join('\n\n---\n\n'), `'${folder.name}' 전체 내용을 복사했습니다.`);
+    $('btnCardSubAction').onclick = runCardSubAction;
+    $('btnCardExportTxt').onclick = runCardExportTxt;
+    $('btnCardMore').onclick = (e) => {
+      e.stopPropagation();
+      closeQuickDock();
+      toggleDropdown(e.currentTarget, (anchor) => {
+        const cmpOn = !!state.showBranchCompare && !!cmpCtrl?.hasCompareTarget;
+        const menu = showDropdown(anchor, `
+          <button type="button" class="dd-item ${cmpOn ? 'active' : ''}" id="cardMoreCompare">
+            <span>분할 비교</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;">${cmpOn ? '<span class="dd-pill on">ON</span>' : ''}${ICONS.columns}</span>
+          </button>
+          <div class="dd-sep"></div>
+          <button type="button" class="dd-item" id="cardMoreSub"><span>${isLore ? 'CSV 내보내기' : '폴더 전체 복사'}</span>${isLore ? ICONS.table : ICONS.copy}</button>
+          <button type="button" class="dd-item" id="cardMoreTxt"><span>TXT 내보내기</span>${ICONS.download}</button>
+        `, 'dd-select', { align: 'right', minWidth: 184 });
+        menu.querySelector('#cardMoreCompare').onclick = () => { closeDropdown(); toggleCardCompare(); };
+        menu.querySelector('#cardMoreSub').onclick = () => { closeDropdown(); runCardSubAction(); };
+        menu.querySelector('#cardMoreTxt').onclick = () => { closeDropdown(); runCardExportTxt(); };
+      });
     };
-    $('btnCardExportTxt').onclick = () => exportFolderTxt(work, folder);
+    syncCardMoreBtn();
 
     const list = $('cardsList');
     if (!folder.items.length) {
@@ -4786,7 +4832,7 @@
     }).join('')}</div>`;
   }
 
-  function createCompareController({ work, folder, item = null, isCode = false, toggleBtnId, onMountPreview = null }) {
+  function createCompareController({ work, folder, item = null, isCode = false, toggleBtnId, onMountPreview = null, onSyncState = null }) {
     const leftMode = item ? 'item' : 'folder';
     const isLoreLeft = leftMode === 'item' && item.type === 'lorebook';
     const activeBranch = getActiveBranch(work);
@@ -4817,23 +4863,25 @@
 
     const syncToggleBtn = () => {
       const btn = $(toggleBtnId);
-      if (!btn) return;
-      if (isCode) {
-        const inCmp = state.codeRightMode === 'compare';
-        btn.classList.toggle('btn-accent-soft', state.showPreview && inCmp);
-        if (inCmp) {
-          btn.title = state.showPreview ? '비교 패널 숨김' : '비교 패널 열기';
-          btn.innerHTML = `${ICONS.columns}<span class="hide-xs">${state.showPreview ? '비교 숨김' : '분할 비교'}</span>`;
+      if (btn) {
+        if (isCode) {
+          const inCmp = state.codeRightMode === 'compare';
+          btn.classList.toggle('btn-accent-soft', state.showPreview && inCmp);
+          if (inCmp) {
+            btn.title = state.showPreview ? '비교 패널 숨김' : '비교 패널 열기';
+            btn.innerHTML = `${ICONS.columns}<span class="hide-xs">${state.showPreview ? '비교 숨김' : '분할 비교'}</span>`;
+          } else {
+            btn.title = state.showPreview ? '미리보기 숨김' : '미리보기';
+            btn.innerHTML = `${ICONS.eye}<span class="hide-xs">${state.showPreview ? '미리보기 숨김' : '미리보기'}</span>`;
+          }
         } else {
-          btn.title = state.showPreview ? '미리보기 숨김' : '미리보기';
-          btn.innerHTML = `${ICONS.eye}<span class="hide-xs">${state.showPreview ? '미리보기 숨김' : '미리보기'}</span>`;
+          const open = state.showBranchCompare && hasCompareTarget;
+          btn.classList.toggle('btn-accent-soft', open);
+          btn.title = hasCompareTarget ? '현재/다른 분기·노트·작품과 분할 비교' : '비교할 다른 대상이나 작품/노트가 없습니다';
+          btn.innerHTML = `${ICONS.columns}<span class="hide-xs">분할 비교</span>`;
         }
-      } else {
-        const open = state.showBranchCompare && hasCompareTarget;
-        btn.classList.toggle('btn-accent-soft', open);
-        btn.title = hasCompareTarget ? '현재/다른 분기·노트·작품과 분할 비교' : '비교할 다른 대상이나 작품/노트가 없습니다';
-        btn.innerHTML = `${ICONS.columns}<span class="hide-xs">분할 비교</span>`;
       }
+      onSyncState?.();
     };
 
     const openRightSourceMenu = (anchor, activeCmpWorkId = null, activeCmpBranchId = null) => {
@@ -5434,7 +5482,7 @@
     main.innerHTML = `
       <div class="main-header">
         <div class="breadcrumb">
-          <span class="crumb-folder">${escHtml(folder.name)}</span>
+          <span class="crumb-folder" title="${escHtml(folder.name)}"><span class="crumb-folder-text">${escHtml(folder.name)}</span></span>
           <span class="crumb-sep">/</span>
           <input class="crumb-title-input" id="editorItemTitle" value="${escHtml(item.title)}" title="클릭하여 항목 이름 수정" />
         </div>
@@ -5444,12 +5492,13 @@
             <span class="ui-select-text">${escHtml((ITEM_TYPE_OPTS.find(o => o.value === item.type) || ITEM_TYPE_OPTS[0]).label)}</span>
             <span class="ui-select-chev">${ICONS.chevDown}</span>
           </button>
-          <button class="btn btn-sm ${state.showEditorFind ? 'btn-accent-soft' : ''}" id="btnToggleFind" title="편집기 내 검색/바꾸기 (Ctrl+F)">${ICONS.search}</button>
+          <button class="btn btn-sm hide-xs ${state.showEditorFind ? 'btn-accent-soft' : ''}" id="btnToggleFind" title="편집기 내 검색/바꾸기 (Ctrl+F)">${ICONS.search}</button>
           ${isCode
-            ? `<button class="btn btn-sm" id="btnTogglePreview"></button>`
-            : `<button class="btn btn-sm" id="btnToggleCompare"></button>`}
-          <button class="btn btn-sm" id="btnCopyItem" title="복사">${ICONS.copy}<span class="hide-xs">복사</span></button>
-          <button class="btn btn-sm" id="btnExportItemTxt" title="TXT 내보내기">${ICONS.download}<span class="hide-xs">TXT</span></button>
+            ? `<button class="btn btn-sm hide-xs" id="btnTogglePreview"></button>`
+            : `<button class="btn btn-sm hide-xs" id="btnToggleCompare"></button>`}
+          <button class="btn btn-sm hide-xs" id="btnCopyItem" title="복사">${ICONS.copy}<span class="hide-xs">복사</span></button>
+          <button class="btn btn-sm hide-xs" id="btnExportItemTxt" title="TXT 내보내기">${ICONS.download}<span class="hide-xs">TXT</span></button>
+          <button type="button" class="btn btn-sm tools-more-btn show-xs" id="btnEditorMore" title="도구 메뉴" aria-label="에디터 도구 메뉴" aria-haspopup="menu" aria-expanded="false">${ICONS.more}<span class="tools-more-dot hidden" id="editorMoreDot"></span></button>
         </div>
       </div>
       ${isLore ? (() => {
@@ -5486,6 +5535,28 @@
         <div class="editor-pane" id="editorMount"></div>
       </div>`;
 
+    let cmpCtrl = null;
+    const copyItemContent = () => copyText(item.content || '', `'${item.title}' 내용을 복사했습니다.`);
+    const exportItemTxt = () => downloadFile(`${item.title || 'prompt'}.txt`, (isLore && item.keywords ? `[키워드] ${item.keywords}\n\n` : '') + (item.content || ''));
+    const isEditorPanelOn = () => isCode ? !!state.showPreview : (!!state.showBranchCompare && !!cmpCtrl?.hasCompareTarget);
+    const syncEditorMoreBtn = () => {
+      const btn = $('btnEditorMore');
+      if (!btn) return;
+      const anyOn = !!state.showEditorFind || isEditorPanelOn();
+      btn.classList.toggle('btn-accent-soft', anyOn);
+      $('editorMoreDot')?.classList.toggle('hidden', !anyOn);
+    };
+    const toggleEditorPanel = () => {
+      if (isCode) {
+        state.showPreview = !state.showPreview;
+        cmpCtrl.mount();
+      } else {
+        if (!cmpCtrl.hasCompareTarget) return toast('비교할 다른 항목이나 작품/노트가 없습니다.');
+        state.showBranchCompare = !state.showBranchCompare;
+        cmpCtrl.mount();
+      }
+    };
+
     const titleInput = $('editorItemTitle');
     titleInput.onfocus = () => tryAutoCatchItemTitle(titleInput, work, item);
     titleInput.oninput = (e) => { item.title = e.target.value; scheduleWorkSave(work); renderSidebar(); };
@@ -5498,12 +5569,13 @@
         renderAll();
       }, { align: 'right', minWidth: 132 }));
     };
-    $('btnCopyItem').onclick = () => copyText(item.content || '', `'${item.title}' 내용을 복사했습니다.`);
-    $('btnExportItemTxt').onclick = () => downloadFile(`${item.title || 'prompt'}.txt`, (isLore && item.keywords ? `[키워드] ${item.keywords}\n\n` : '') + (item.content || ''));
+    $('btnCopyItem').onclick = copyItemContent;
+    $('btnExportItemTxt').onclick = exportItemTxt;
 
-    const cmpCtrl = createCompareController({
+    cmpCtrl = createCompareController({
       work, folder, item, isCode,
       toggleBtnId: isCode ? 'btnTogglePreview' : 'btnToggleCompare',
+      onSyncState: syncEditorMoreBtn,
       onMountPreview: (stage, openSrcMenu) => {
         stage.insertAdjacentHTML('beforeend', `
           <div class="split-resizer" id="splitResizer" title="드래그하여 크기 조절 (더블클릭 초기화)"></div>
@@ -5546,15 +5618,37 @@
       };
     }
 
-    if (isCode) {
-      $('btnTogglePreview').onclick = () => { state.showPreview = !state.showPreview; cmpCtrl.mount(); };
-    } else {
-      $('btnToggleCompare').onclick = () => {
-        if (!cmpCtrl.hasCompareTarget) return toast('비교할 다른 항목이나 작품/노트가 없습니다.');
-        state.showBranchCompare = !state.showBranchCompare;
-        cmpCtrl.mount();
-      };
-    }
+    if (isCode) $('btnTogglePreview').onclick = toggleEditorPanel;
+    else $('btnToggleCompare').onclick = toggleEditorPanel;
+
+    $('btnEditorMore').onclick = (e) => {
+      e.stopPropagation();
+      closeQuickDock();
+      toggleDropdown(e.currentTarget, (anchor) => {
+        const findOn = !!state.showEditorFind;
+        const panelOn = isEditorPanelOn();
+        const panelLabel = isCode && state.codeRightMode !== 'compare' ? '미리보기' : '분할 비교';
+        const panelIcon = isCode && state.codeRightMode !== 'compare' ? ICONS.eye : ICONS.columns;
+        const menu = showDropdown(anchor, `
+          <button type="button" class="dd-item ${findOn ? 'active' : ''}" id="edMoreFind">
+            <span>검색 / 바꾸기</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;">${findOn ? '<span class="dd-pill on">ON</span>' : ''}${ICONS.search}</span>
+          </button>
+          <button type="button" class="dd-item ${panelOn ? 'active' : ''}" id="edMorePanel">
+            <span>${panelLabel}</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;">${panelOn ? '<span class="dd-pill on">ON</span>' : ''}${panelIcon}</span>
+          </button>
+          <div class="dd-sep"></div>
+          <button type="button" class="dd-item" id="edMoreCopy"><span>복사</span>${ICONS.copy}</button>
+          <button type="button" class="dd-item" id="edMoreTxt"><span>TXT 내보내기</span>${ICONS.download}</button>
+        `, 'dd-select', { align: 'right', minWidth: 184 });
+        menu.querySelector('#edMoreFind').onclick = () => { closeDropdown(); setFindOpen(!state.showEditorFind); };
+        menu.querySelector('#edMorePanel').onclick = () => { closeDropdown(); toggleEditorPanel(); };
+        menu.querySelector('#edMoreCopy').onclick = () => { closeDropdown(); copyItemContent(); };
+        menu.querySelector('#edMoreTxt').onclick = () => { closeDropdown(); exportItemTxt(); };
+      });
+    };
+    syncEditorMoreBtn();
 
 
     let findMarks = [], findMatches = [], findIdx = -1, suppressFindSync = false;
@@ -5675,6 +5769,7 @@
         cmEditor?.focus();
       }
       cmEditor?.refresh();
+      syncEditorMoreBtn();
     };
 
     editorFindCtrl = { open: (rep = false) => setFindOpen(true, rep ? true : null), close: () => setFindOpen(false) };
